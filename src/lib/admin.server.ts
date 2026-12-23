@@ -113,8 +113,7 @@ export async function deleteStaffUser(userId: string): Promise<{ ok: boolean; er
 }
 
 export async function revokeStaffSessions(userId: string): Promise<{ ok: boolean; error?: string }> {
-  const { error } = await supabaseAdmin.auth.admin.signOut(userId, "global");
+  const { error } = await supabaseAdmin.from("user_sessions").delete().eq("user_id", userId);
   if (error) return { ok: false, error: "Sesi perangkat gagal diakhiri." };
-  await supabaseAdmin.from("user_sessions").delete().eq("user_id", userId);
   return { ok: true };
 }

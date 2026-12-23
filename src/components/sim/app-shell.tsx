@@ -86,12 +86,15 @@ export function AppShell({ children }: { children: ReactNode }) {
       else {
         sessionStorage.setItem("sim.tab", "1");
         const sid = localStorage.getItem("sim.sessionId");
-        if (sid) void db("user_sessions").update({ last_seen: new Date().toISOString() }).eq("id", sid);
+        if (sid) void db("user_sessions").update({ last_seen: new Date().toISOString() }).eq("id", sid).select("id").then(({ data, error }: { data: { id: string }[] | null; error: unknown }) => {
+          if (!error && !data?.length) void signOutRef.current("Sesi perangkat telah diakhiri Administrator. Silakan masuk kembali.");
+        });
       }
     };
     check();
     const t = setInterval(check, 5 * 60 * 1000);
-    return () => clearInterval(t);
+    window.addEventListener("focus", check);
+    return () => { clearInterval(t); window.removeEventListener("focus", check); };
   }, []);
 
   const nav = useMemo(() => (me ? visibleNav(me) : []), [me]);

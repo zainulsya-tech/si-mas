@@ -850,6 +850,7 @@ export type Database = {
           value: number
         }[]
       }
+      has_permission: { Args: { _perm: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

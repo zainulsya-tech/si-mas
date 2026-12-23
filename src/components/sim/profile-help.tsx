@@ -24,7 +24,7 @@ const guides = [
   ["Check-in dan check-out", "Klik Check-in saat tamu tiba. Saat check-out, sistem membuat antrean clearance dan mengubah kamar menjadi Menunggu Bersih. Tagihan harus lunas kecuali petugas berwenang melakukan override."],
   ["Kebersihan dan QC", "Petugas kebersihan mengisi seluruh checklist dan mengunggah foto bukti. QC memeriksa hasil lalu memilih Lolos agar kamar Siap Huni atau Ulang untuk pembersihan kembali."],
   ["Pemeliharaan", "Buat laporan kerusakan beserta kategori dan tingkatnya. Teknisi mengerjakan laporan, lalu hasil perbaikan diperiksa QC sebelum dinyatakan selesai."],
-  ["Laporan dan ekspor", "Pilih jenis laporan dan rentang tanggal lalu klik Muat. Cetak PDF membuka dialog cetak browser; pilih Simpan sebagai PDF. Unduh Excel menghasilkan CSV yang dapat dibuka di Excel."],
+  ["Laporan dan ekspor", "Pilih jenis laporan dan rentang tanggal lalu klik Muat. Cetak PDF membuka dialog cetak browser; pilih Simpan sebagai PDF. Unduh Excel menghasilkan berkas XLSX yang dapat dibuka di Microsoft Excel."],
   ["Pengguna dan hak akses", "Administrator mengelola akun melalui Administrasi › Pengguna. Super Admin dapat menyesuaikan izin tiap peran melalui Matriks Hak Akses. Kata sandi tidak pernah ditampilkan setelah disimpan."],
   ["Keamanan sesi", "Sesi dibatasi maksimal 12 jam. Jangan centang Ingat sesi saya pada komputer bersama. Gunakan tombol Keluar setelah selesai bekerja."],
 ];

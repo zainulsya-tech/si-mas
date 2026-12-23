@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Enforce operational permissions in Lovable Cloud RLS through `has_permission`; keep its defaults aligned with `DEFAULT_PERMS` so hidden controls cannot bypass division permissions.
+- Admin user mutations use authenticated server functions and server-only helpers; profile self-edits must not change account identity, activation, or building placement.
