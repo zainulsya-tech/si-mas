@@ -6,6 +6,7 @@ import {
   deleteStaffUser,
   ensureSuperAdmin,
   rolesOf,
+  revokeStaffSessions,
   updateStaffUser,
 } from "./admin.server";
 import { ROLE_KEYS, type RoleKey } from "./sim";
@@ -110,4 +111,13 @@ export const adminDeleteUser = createServerFn({ method: "POST" })
     if (current.some(isPrivileged) && level !== "super")
       return { ok: false, error: "Hanya Super Admin yang bisa menghapus akun Admin." };
     return deleteStaffUser(data.userId);
+  });
+
+export const adminRevokeUserSessions = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<Result> => {
+    const level = await callerLevel(context as unknown as Caller);
+    if (level === "none") return { ok: false, error: "Anda tidak berhak mengelola sesi." };
+    return revokeStaffSessions(data.userId);
   });

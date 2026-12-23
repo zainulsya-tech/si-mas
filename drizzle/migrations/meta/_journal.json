@@ -15,6 +15,20 @@
       "when": 1798041931579,
       "tag": "0001_add_housekeeping_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798042206397,
+      "tag": "0002_allow_own_profile_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798042411100,
+      "tag": "0003_support_nip_login",
+      "breakpoints": true
     }
   ]
 }

@@ -858,6 +858,7 @@ export type Database = {
         Returns: boolean
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      login_identity: { Args: { _identifier: string }; Returns: string }
       verify_document: {
         Args: { _code: string }
         Returns: {

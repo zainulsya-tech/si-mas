@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest";
+import { grandTotal, occupiesOn, overlaps, unitsFor } from "@/lib/sim";
+
+describe("Aturan reservasi", () => {
+  it("menghitung kamar per malam dan fasilitas per hari termasuk kedua tanggal", () => {
+    expect(unitsFor("KAMAR", "2026-12-23", "2026-12-25")).toBe(2);
+    expect(unitsFor("RUANG_RAPAT", "2026-12-23", "2026-12-25")).toBe(3);
+    expect(unitsFor("KAMAR", "2026-12-23", "2026-12-23")).toBe(1);
+  });
+  it("membolehkan kamar dipakai tamu berikutnya pada hari check-out", () => {
+    expect(overlaps("KAMAR", "2026-12-25", "2026-12-27", "2026-12-23", "2026-12-25")).toBe(false);
+    expect(overlaps("KAMAR", "2026-12-24", "2026-12-27", "2026-12-23", "2026-12-25")).toBe(true);
+  });
+  it("menandai kamar terpakai sampai malam sebelum check-out", () => {
+    expect(occupiesOn("KAMAR", "2026-12-24", "2026-12-23", "2026-12-25")).toBe(true);
+    expect(occupiesOn("KAMAR", "2026-12-25", "2026-12-23", "2026-12-25")).toBe(false);
+  });
+  it("tidak membuat total negatif setelah potongan", () => {
+    expect(grandTotal(500000, 100000)).toBe(400000);
+    expect(grandTotal(500000, 600000)).toBe(0);
+  });
+});

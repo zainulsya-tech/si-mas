@@ -47,8 +47,9 @@ export function LoginPage() {
       return;
     }
     setBusy(true);
+    const identity = await supabase.rpc("login_identity", { _identifier: username });
     const { data, error: err } = await supabase.auth.signInWithPassword({
-      email: usernameToEmail(username),
+      email: identity.data ?? usernameToEmail(username),
       password,
     });
     if (err || !data.user) {
