@@ -10,33 +10,297 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as VerifikasiRouteImport } from './routes/verifikasi'
+import { Route as AuthenticatedBantuanRouteImport } from './routes/_authenticated/bantuan'
+import { Route as AuthenticatedDasborRouteImport } from './routes/_authenticated/dasbor'
+import { Route as AuthenticatedInventarisRouteImport } from './routes/_authenticated/inventaris'
+import { Route as AuthenticatedLaporanRouteImport } from './routes/_authenticated/laporan'
+import { Route as AuthenticatedMasterRouteImport } from './routes/_authenticated/master'
+import { Route as AuthenticatedProfilRouteImport } from './routes/_authenticated/profil'
+import { Route as AuthenticatedAdminAuditRouteImport } from './routes/_authenticated/admin.audit'
+import { Route as AuthenticatedAdminHakAksesRouteImport } from './routes/_authenticated/admin.hak-akses'
+import { Route as AuthenticatedAdminPengaturanRouteImport } from './routes/_authenticated/admin.pengaturan'
+import { Route as AuthenticatedAdminPenggunaRouteImport } from './routes/_authenticated/admin.pengguna'
+import { Route as AuthenticatedAdminSesiRouteImport } from './routes/_authenticated/admin.sesi'
+import { Route as AuthenticatedPemeliharaanClearanceRouteImport } from './routes/_authenticated/pemeliharaan.clearance'
+import { Route as AuthenticatedPemeliharaanDaftarRouteImport } from './routes/_authenticated/pemeliharaan.daftar'
+import { Route as AuthenticatedPemeliharaanKebersihanRouteImport } from './routes/_authenticated/pemeliharaan.kebersihan'
+import { Route as AuthenticatedPemeliharaanQcRouteImport } from './routes/_authenticated/pemeliharaan.qc'
+import { Route as AuthenticatedReservasiBuatRouteImport } from './routes/_authenticated/reservasi.buat'
+import { Route as AuthenticatedReservasiDaftarRouteImport } from './routes/_authenticated/reservasi.daftar'
+import { Route as AuthenticatedReservasiDenahRouteImport } from './routes/_authenticated/reservasi.denah'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VerifikasiRoute = VerifikasiRouteImport.update({
+  id: '/verifikasi',
+  path: '/verifikasi',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedBantuanRoute = AuthenticatedBantuanRouteImport.update({
+  id: '/bantuan',
+  path: '/bantuan',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedDasborRoute = AuthenticatedDasborRouteImport.update({
+  id: '/dasbor',
+  path: '/dasbor',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedInventarisRoute = AuthenticatedInventarisRouteImport.update({
+  id: '/inventaris',
+  path: '/inventaris',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLaporanRoute = AuthenticatedLaporanRouteImport.update({
+  id: '/laporan',
+  path: '/laporan',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedMasterRoute = AuthenticatedMasterRouteImport.update({
+  id: '/master',
+  path: '/master',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedProfilRoute = AuthenticatedProfilRouteImport.update({
+  id: '/profil',
+  path: '/profil',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminAuditRoute = AuthenticatedAdminAuditRouteImport.update({
+  id: '/admin/audit',
+  path: '/admin/audit',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminHakAksesRoute =
+  AuthenticatedAdminHakAksesRouteImport.update({
+    id: '/admin/hak-akses',
+    path: '/admin/hak-akses',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminPengaturanRoute =
+  AuthenticatedAdminPengaturanRouteImport.update({
+    id: '/admin/pengaturan',
+    path: '/admin/pengaturan',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminPenggunaRoute =
+  AuthenticatedAdminPenggunaRouteImport.update({
+    id: '/admin/pengguna',
+    path: '/admin/pengguna',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedAdminSesiRoute = AuthenticatedAdminSesiRouteImport.update({
+  id: '/admin/sesi',
+  path: '/admin/sesi',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedPemeliharaanClearanceRoute =
+  AuthenticatedPemeliharaanClearanceRouteImport.update({
+    id: '/pemeliharaan/clearance',
+    path: '/pemeliharaan/clearance',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPemeliharaanDaftarRoute =
+  AuthenticatedPemeliharaanDaftarRouteImport.update({
+    id: '/pemeliharaan/daftar',
+    path: '/pemeliharaan/daftar',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPemeliharaanKebersihanRoute =
+  AuthenticatedPemeliharaanKebersihanRouteImport.update({
+    id: '/pemeliharaan/kebersihan',
+    path: '/pemeliharaan/kebersihan',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedPemeliharaanQcRoute =
+  AuthenticatedPemeliharaanQcRouteImport.update({
+    id: '/pemeliharaan/qc',
+    path: '/pemeliharaan/qc',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedReservasiBuatRoute =
+  AuthenticatedReservasiBuatRouteImport.update({
+    id: '/reservasi/buat',
+    path: '/reservasi/buat',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedReservasiDaftarRoute =
+  AuthenticatedReservasiDaftarRouteImport.update({
+    id: '/reservasi/daftar',
+    path: '/reservasi/daftar',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedReservasiDenahRoute =
+  AuthenticatedReservasiDenahRouteImport.update({
+    id: '/reservasi/denah',
+    path: '/reservasi/denah',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/verifikasi': typeof VerifikasiRoute
+  '/bantuan': typeof AuthenticatedBantuanRoute
+  '/dasbor': typeof AuthenticatedDasborRoute
+  '/inventaris': typeof AuthenticatedInventarisRoute
+  '/laporan': typeof AuthenticatedLaporanRoute
+  '/master': typeof AuthenticatedMasterRoute
+  '/profil': typeof AuthenticatedProfilRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/hak-akses': typeof AuthenticatedAdminHakAksesRoute
+  '/admin/pengaturan': typeof AuthenticatedAdminPengaturanRoute
+  '/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
+  '/admin/sesi': typeof AuthenticatedAdminSesiRoute
+  '/pemeliharaan/clearance': typeof AuthenticatedPemeliharaanClearanceRoute
+  '/pemeliharaan/daftar': typeof AuthenticatedPemeliharaanDaftarRoute
+  '/pemeliharaan/kebersihan': typeof AuthenticatedPemeliharaanKebersihanRoute
+  '/pemeliharaan/qc': typeof AuthenticatedPemeliharaanQcRoute
+  '/reservasi/buat': typeof AuthenticatedReservasiBuatRoute
+  '/reservasi/daftar': typeof AuthenticatedReservasiDaftarRoute
+  '/reservasi/denah': typeof AuthenticatedReservasiDenahRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/verifikasi': typeof VerifikasiRoute
+  '/bantuan': typeof AuthenticatedBantuanRoute
+  '/dasbor': typeof AuthenticatedDasborRoute
+  '/inventaris': typeof AuthenticatedInventarisRoute
+  '/laporan': typeof AuthenticatedLaporanRoute
+  '/master': typeof AuthenticatedMasterRoute
+  '/profil': typeof AuthenticatedProfilRoute
+  '/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/admin/hak-akses': typeof AuthenticatedAdminHakAksesRoute
+  '/admin/pengaturan': typeof AuthenticatedAdminPengaturanRoute
+  '/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
+  '/admin/sesi': typeof AuthenticatedAdminSesiRoute
+  '/pemeliharaan/clearance': typeof AuthenticatedPemeliharaanClearanceRoute
+  '/pemeliharaan/daftar': typeof AuthenticatedPemeliharaanDaftarRoute
+  '/pemeliharaan/kebersihan': typeof AuthenticatedPemeliharaanKebersihanRoute
+  '/pemeliharaan/qc': typeof AuthenticatedPemeliharaanQcRoute
+  '/reservasi/buat': typeof AuthenticatedReservasiBuatRoute
+  '/reservasi/daftar': typeof AuthenticatedReservasiDaftarRoute
+  '/reservasi/denah': typeof AuthenticatedReservasiDenahRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/auth': typeof AuthRoute
+  '/verifikasi': typeof VerifikasiRoute
+  '/_authenticated/bantuan': typeof AuthenticatedBantuanRoute
+  '/_authenticated/dasbor': typeof AuthenticatedDasborRoute
+  '/_authenticated/inventaris': typeof AuthenticatedInventarisRoute
+  '/_authenticated/laporan': typeof AuthenticatedLaporanRoute
+  '/_authenticated/master': typeof AuthenticatedMasterRoute
+  '/_authenticated/profil': typeof AuthenticatedProfilRoute
+  '/_authenticated/admin/audit': typeof AuthenticatedAdminAuditRoute
+  '/_authenticated/admin/hak-akses': typeof AuthenticatedAdminHakAksesRoute
+  '/_authenticated/admin/pengaturan': typeof AuthenticatedAdminPengaturanRoute
+  '/_authenticated/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
+  '/_authenticated/admin/sesi': typeof AuthenticatedAdminSesiRoute
+  '/_authenticated/pemeliharaan/clearance': typeof AuthenticatedPemeliharaanClearanceRoute
+  '/_authenticated/pemeliharaan/daftar': typeof AuthenticatedPemeliharaanDaftarRoute
+  '/_authenticated/pemeliharaan/kebersihan': typeof AuthenticatedPemeliharaanKebersihanRoute
+  '/_authenticated/pemeliharaan/qc': typeof AuthenticatedPemeliharaanQcRoute
+  '/_authenticated/reservasi/buat': typeof AuthenticatedReservasiBuatRoute
+  '/_authenticated/reservasi/daftar': typeof AuthenticatedReservasiDaftarRoute
+  '/_authenticated/reservasi/denah': typeof AuthenticatedReservasiDenahRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/verifikasi'
+    | '/bantuan'
+    | '/dasbor'
+    | '/inventaris'
+    | '/laporan'
+    | '/master'
+    | '/profil'
+    | '/admin/audit'
+    | '/admin/hak-akses'
+    | '/admin/pengaturan'
+    | '/admin/pengguna'
+    | '/admin/sesi'
+    | '/pemeliharaan/clearance'
+    | '/pemeliharaan/daftar'
+    | '/pemeliharaan/kebersihan'
+    | '/pemeliharaan/qc'
+    | '/reservasi/buat'
+    | '/reservasi/daftar'
+    | '/reservasi/denah'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/auth'
+    | '/verifikasi'
+    | '/bantuan'
+    | '/dasbor'
+    | '/inventaris'
+    | '/laporan'
+    | '/master'
+    | '/profil'
+    | '/admin/audit'
+    | '/admin/hak-akses'
+    | '/admin/pengaturan'
+    | '/admin/pengguna'
+    | '/admin/sesi'
+    | '/pemeliharaan/clearance'
+    | '/pemeliharaan/daftar'
+    | '/pemeliharaan/kebersihan'
+    | '/pemeliharaan/qc'
+    | '/reservasi/buat'
+    | '/reservasi/daftar'
+    | '/reservasi/denah'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/auth'
+    | '/verifikasi'
+    | '/_authenticated/bantuan'
+    | '/_authenticated/dasbor'
+    | '/_authenticated/inventaris'
+    | '/_authenticated/laporan'
+    | '/_authenticated/master'
+    | '/_authenticated/profil'
+    | '/_authenticated/admin/audit'
+    | '/_authenticated/admin/hak-akses'
+    | '/_authenticated/admin/pengaturan'
+    | '/_authenticated/admin/pengguna'
+    | '/_authenticated/admin/sesi'
+    | '/_authenticated/pemeliharaan/clearance'
+    | '/_authenticated/pemeliharaan/daftar'
+    | '/_authenticated/pemeliharaan/kebersihan'
+    | '/_authenticated/pemeliharaan/qc'
+    | '/_authenticated/reservasi/buat'
+    | '/_authenticated/reservasi/daftar'
+    | '/_authenticated/reservasi/denah'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AuthRoute: typeof AuthRoute
+  VerifikasiRoute: typeof VerifikasiRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +312,208 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/verifikasi': {
+      id: '/verifikasi'
+      path: '/verifikasi'
+      fullPath: '/verifikasi'
+      preLoaderRoute: typeof VerifikasiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/bantuan': {
+      id: '/_authenticated/bantuan'
+      path: '/bantuan'
+      fullPath: '/bantuan'
+      preLoaderRoute: typeof AuthenticatedBantuanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dasbor': {
+      id: '/_authenticated/dasbor'
+      path: '/dasbor'
+      fullPath: '/dasbor'
+      preLoaderRoute: typeof AuthenticatedDasborRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/inventaris': {
+      id: '/_authenticated/inventaris'
+      path: '/inventaris'
+      fullPath: '/inventaris'
+      preLoaderRoute: typeof AuthenticatedInventarisRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/laporan': {
+      id: '/_authenticated/laporan'
+      path: '/laporan'
+      fullPath: '/laporan'
+      preLoaderRoute: typeof AuthenticatedLaporanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/master': {
+      id: '/_authenticated/master'
+      path: '/master'
+      fullPath: '/master'
+      preLoaderRoute: typeof AuthenticatedMasterRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/profil': {
+      id: '/_authenticated/profil'
+      path: '/profil'
+      fullPath: '/profil'
+      preLoaderRoute: typeof AuthenticatedProfilRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/audit': {
+      id: '/_authenticated/admin/audit'
+      path: '/admin/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AuthenticatedAdminAuditRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/hak-akses': {
+      id: '/_authenticated/admin/hak-akses'
+      path: '/admin/hak-akses'
+      fullPath: '/admin/hak-akses'
+      preLoaderRoute: typeof AuthenticatedAdminHakAksesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/pengaturan': {
+      id: '/_authenticated/admin/pengaturan'
+      path: '/admin/pengaturan'
+      fullPath: '/admin/pengaturan'
+      preLoaderRoute: typeof AuthenticatedAdminPengaturanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/pengguna': {
+      id: '/_authenticated/admin/pengguna'
+      path: '/admin/pengguna'
+      fullPath: '/admin/pengguna'
+      preLoaderRoute: typeof AuthenticatedAdminPenggunaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin/sesi': {
+      id: '/_authenticated/admin/sesi'
+      path: '/admin/sesi'
+      fullPath: '/admin/sesi'
+      preLoaderRoute: typeof AuthenticatedAdminSesiRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pemeliharaan/clearance': {
+      id: '/_authenticated/pemeliharaan/clearance'
+      path: '/pemeliharaan/clearance'
+      fullPath: '/pemeliharaan/clearance'
+      preLoaderRoute: typeof AuthenticatedPemeliharaanClearanceRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pemeliharaan/daftar': {
+      id: '/_authenticated/pemeliharaan/daftar'
+      path: '/pemeliharaan/daftar'
+      fullPath: '/pemeliharaan/daftar'
+      preLoaderRoute: typeof AuthenticatedPemeliharaanDaftarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pemeliharaan/kebersihan': {
+      id: '/_authenticated/pemeliharaan/kebersihan'
+      path: '/pemeliharaan/kebersihan'
+      fullPath: '/pemeliharaan/kebersihan'
+      preLoaderRoute: typeof AuthenticatedPemeliharaanKebersihanRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/pemeliharaan/qc': {
+      id: '/_authenticated/pemeliharaan/qc'
+      path: '/pemeliharaan/qc'
+      fullPath: '/pemeliharaan/qc'
+      preLoaderRoute: typeof AuthenticatedPemeliharaanQcRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reservasi/buat': {
+      id: '/_authenticated/reservasi/buat'
+      path: '/reservasi/buat'
+      fullPath: '/reservasi/buat'
+      preLoaderRoute: typeof AuthenticatedReservasiBuatRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reservasi/daftar': {
+      id: '/_authenticated/reservasi/daftar'
+      path: '/reservasi/daftar'
+      fullPath: '/reservasi/daftar'
+      preLoaderRoute: typeof AuthenticatedReservasiDaftarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/reservasi/denah': {
+      id: '/_authenticated/reservasi/denah'
+      path: '/reservasi/denah'
+      fullPath: '/reservasi/denah'
+      preLoaderRoute: typeof AuthenticatedReservasiDenahRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBantuanRoute: typeof AuthenticatedBantuanRoute
+  AuthenticatedDasborRoute: typeof AuthenticatedDasborRoute
+  AuthenticatedInventarisRoute: typeof AuthenticatedInventarisRoute
+  AuthenticatedLaporanRoute: typeof AuthenticatedLaporanRoute
+  AuthenticatedMasterRoute: typeof AuthenticatedMasterRoute
+  AuthenticatedProfilRoute: typeof AuthenticatedProfilRoute
+  AuthenticatedAdminAuditRoute: typeof AuthenticatedAdminAuditRoute
+  AuthenticatedAdminHakAksesRoute: typeof AuthenticatedAdminHakAksesRoute
+  AuthenticatedAdminPengaturanRoute: typeof AuthenticatedAdminPengaturanRoute
+  AuthenticatedAdminPenggunaRoute: typeof AuthenticatedAdminPenggunaRoute
+  AuthenticatedAdminSesiRoute: typeof AuthenticatedAdminSesiRoute
+  AuthenticatedPemeliharaanClearanceRoute: typeof AuthenticatedPemeliharaanClearanceRoute
+  AuthenticatedPemeliharaanDaftarRoute: typeof AuthenticatedPemeliharaanDaftarRoute
+  AuthenticatedPemeliharaanKebersihanRoute: typeof AuthenticatedPemeliharaanKebersihanRoute
+  AuthenticatedPemeliharaanQcRoute: typeof AuthenticatedPemeliharaanQcRoute
+  AuthenticatedReservasiBuatRoute: typeof AuthenticatedReservasiBuatRoute
+  AuthenticatedReservasiDaftarRoute: typeof AuthenticatedReservasiDaftarRoute
+  AuthenticatedReservasiDenahRoute: typeof AuthenticatedReservasiDenahRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBantuanRoute: AuthenticatedBantuanRoute,
+  AuthenticatedDasborRoute: AuthenticatedDasborRoute,
+  AuthenticatedInventarisRoute: AuthenticatedInventarisRoute,
+  AuthenticatedLaporanRoute: AuthenticatedLaporanRoute,
+  AuthenticatedMasterRoute: AuthenticatedMasterRoute,
+  AuthenticatedProfilRoute: AuthenticatedProfilRoute,
+  AuthenticatedAdminAuditRoute: AuthenticatedAdminAuditRoute,
+  AuthenticatedAdminHakAksesRoute: AuthenticatedAdminHakAksesRoute,
+  AuthenticatedAdminPengaturanRoute: AuthenticatedAdminPengaturanRoute,
+  AuthenticatedAdminPenggunaRoute: AuthenticatedAdminPenggunaRoute,
+  AuthenticatedAdminSesiRoute: AuthenticatedAdminSesiRoute,
+  AuthenticatedPemeliharaanClearanceRoute:
+    AuthenticatedPemeliharaanClearanceRoute,
+  AuthenticatedPemeliharaanDaftarRoute: AuthenticatedPemeliharaanDaftarRoute,
+  AuthenticatedPemeliharaanKebersihanRoute:
+    AuthenticatedPemeliharaanKebersihanRoute,
+  AuthenticatedPemeliharaanQcRoute: AuthenticatedPemeliharaanQcRoute,
+  AuthenticatedReservasiBuatRoute: AuthenticatedReservasiBuatRoute,
+  AuthenticatedReservasiDaftarRoute: AuthenticatedReservasiDaftarRoute,
+  AuthenticatedReservasiDenahRoute: AuthenticatedReservasiDenahRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AuthRoute: AuthRoute,
+  VerifikasiRoute: VerifikasiRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

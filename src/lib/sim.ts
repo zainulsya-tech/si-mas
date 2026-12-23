@@ -1,0 +1,391 @@
+// Shared labels, formatters and reference lists for SIM Asrama Haji (client-safe).
+
+export const APP_VERSION = "v2.0.0";
+
+/** Accounts sign in with a username; auth stores it as a synthetic address that never receives mail. */
+export function usernameToEmail(username: string): string {
+  const clean = username
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]/g, "");
+  return `${clean}@sim-asrama-haji.local`;
+}
+
+export const DEPT = {
+  PIMPINAN: "Pimpinan & Tata Usaha",
+  ZONA: "Operasional Zona & Gedung",
+  PELAYANAN: "Pelayanan & Resepsionis",
+  KEUANGAN: "Keuangan & Perbendaharaan",
+  QC: "Pengawasan Mutu (QC)",
+  TEKNIK: "Pemeliharaan & Teknisi",
+} as const;
+
+export const ROLES = {
+  SUPER_ADMIN: { label: "Super Admin", group: "Pimpinan & Sistem", dept: DEPT.PIMPINAN },
+  ADMIN: { label: "Admin Sistem", group: "Pimpinan & Sistem", dept: DEPT.PIMPINAN },
+  MANAGER_ZONA: { label: "Manager Zona", group: "Pimpinan Zona & Koordinator", dept: DEPT.ZONA },
+  ASISTEN_MANAGER: {
+    label: "Asisten Manager (Gedung)",
+    group: "Pimpinan Zona & Koordinator",
+    dept: DEPT.ZONA,
+  },
+  KOORD_RESEPSIONIS: {
+    label: "Koordinator Resepsionis",
+    group: "Pimpinan Zona & Koordinator",
+    dept: DEPT.PELAYANAN,
+  },
+  KOORD_KEUANGAN: {
+    label: "Koordinator Keuangan",
+    group: "Pimpinan Zona & Koordinator",
+    dept: DEPT.KEUANGAN,
+  },
+  KOORD_QC: { label: "Koordinator QC", group: "Pimpinan Zona & Koordinator", dept: DEPT.QC },
+  KOORD_TEKNISI: {
+    label: "Koordinator Teknisi",
+    group: "Pimpinan Zona & Koordinator",
+    dept: DEPT.TEKNIK,
+  },
+  RESEPSIONIS: {
+    label: "Resepsionis (Front Office)",
+    group: "Staf Pelayanan & Operasional",
+    dept: DEPT.PELAYANAN,
+  },
+  BENDAHARA: {
+    label: "Bendahara / Kasir",
+    group: "Staf Pelayanan & Operasional",
+    dept: DEPT.KEUANGAN,
+  },
+  STAFF_KEUANGAN: {
+    label: "Staff Keuangan",
+    group: "Staf Pelayanan & Operasional",
+    dept: DEPT.KEUANGAN,
+  },
+  QC: { label: "Quality Control (QC)", group: "Staf Pelayanan & Operasional", dept: DEPT.QC },
+  TEKNISI: { label: "Teknisi & Sarpras", group: "Staf Pelayanan & Operasional", dept: DEPT.TEKNIK },
+  PETUGAS_GEDUNG: {
+    label: "Petugas Gedung",
+    group: "Staf Pelayanan & Operasional",
+    dept: DEPT.ZONA,
+  },
+} as const;
+export type RoleKey = keyof typeof ROLES;
+export const ROLE_KEYS = Object.keys(ROLES) as RoleKey[];
+export const roleLabel = (r: string | null | undefined) =>
+  r && r in ROLES ? ROLES[r as RoleKey].label : "-";
+
+export const PERM_GROUPS: { key: string; label: string; perms: [string, string][] }[] = [
+  { key: "dashboard", label: "Dasbor", perms: [["dashboard.view", "Read"]] },
+  {
+    key: "reservation",
+    label: "Reservasi",
+    perms: [
+      ["reservation.view", "Read"],
+      ["reservation.create", "Create"],
+      ["reservation.update", "Update"],
+      ["reservation.cancel", "Cancel"],
+      ["reservation.delete", "Delete (hard)"],
+      ["reservation.export", "Export"],
+      ["reservation.checkin", "Check-in"],
+      ["reservation.checkout", "Check-out"],
+      ["checkout.override", "Override piutang"],
+    ],
+  },
+  {
+    key: "clearance",
+    label: "Clearance Check-out",
+    perms: [
+      ["clearance.request", "Minta cek"],
+      ["clearance.inspect", "Periksa unit"],
+      ["clearance.fine", "Tetapkan denda"],
+    ],
+  },
+  {
+    key: "payment",
+    label: "Pembayaran & Kwitansi",
+    perms: [
+      ["payment.create", "Create"],
+      ["payment.void", "Cancel (void)"],
+      ["payment.export", "Export"],
+    ],
+  },
+  {
+    key: "ledger",
+    label: "Buku Besar Keuangan",
+    perms: [
+      ["ledger.view", "Read"],
+      ["report.finance", "Laporan keuangan"],
+    ],
+  },
+  {
+    key: "master",
+    label: "Data Master",
+    perms: [
+      ["master.view", "Read"],
+      ["master.edit", "Create / Update"],
+      ["master.delete", "Delete"],
+    ],
+  },
+  {
+    key: "hk",
+    label: "Housekeeping",
+    perms: [
+      ["hk.view", "Read"],
+      ["hk.clean", "Kerjakan"],
+    ],
+  },
+  { key: "qc", label: "Quality Control", perms: [["qc.inspect", "Periksa"]] },
+  {
+    key: "maint",
+    label: "Pemeliharaan",
+    perms: [
+      ["maint.view", "Read"],
+      ["maint.report", "Create (lapor)"],
+      ["maint.assign", "Tugaskan / Tolak"],
+      ["maint.work", "Kerjakan"],
+    ],
+  },
+  {
+    key: "inventory",
+    label: "Inventaris",
+    perms: [
+      ["inventory.view", "Read"],
+      ["inventory.edit", "Create / Update"],
+      ["inventory.delete", "Delete"],
+    ],
+  },
+  { key: "notes", label: "Agenda & Catatan", perms: [["news.manage", "Kelola What's New"]] },
+  {
+    key: "report",
+    label: "Laporan Operasional",
+    perms: [
+      ["report.ops", "Read"],
+      ["report.export", "Export"],
+    ],
+  },
+  {
+    key: "users",
+    label: "Pengguna",
+    perms: [
+      ["users.view", "Read"],
+      ["users.manage", "Create / Update / Delete"],
+    ],
+  },
+  {
+    key: "system",
+    label: "Sistem & Keamanan",
+    perms: [
+      ["settings.manage", "Pengaturan"],
+      ["audit.view", "Audit trail"],
+      ["sessions.manage", "Sesi aktif"],
+      ["rbac.manage", "Ubah matriks izin"],
+    ],
+  },
+  { key: "chat", label: "Pesan Internal", perms: [["chat.use", "Gunakan"]] },
+];
+export const ALL_PERMS = PERM_GROUPS.flatMap((g) => g.perms.map((p) => p[0]));
+/** Only Super Admin may ever hold these. */
+export const LOCKED_PERMS = ["reservation.delete", "rbac.manage"];
+
+const P = (prefixes: string[], extra: string[] = []) => [
+  ...ALL_PERMS.filter((p) => prefixes.some((x) => p.startsWith(x))),
+  ...extra,
+];
+const BASE = ["dashboard.view", "chat.use", "reservation.view", "master.view"];
+/** Default permission matrix; the Matriks Hak Akses page stores overrides on top of it. */
+export const DEFAULT_PERMS: Record<RoleKey, string[]> = {
+  SUPER_ADMIN: ALL_PERMS,
+  ADMIN: ALL_PERMS.filter((p) => !LOCKED_PERMS.includes(p)),
+  MANAGER_ZONA: [
+    ...BASE,
+    ...P(["hk.", "qc.", "maint.", "inventory.view", "report.", "clearance."]),
+    "reservation.export",
+    "news.manage",
+  ],
+  ASISTEN_MANAGER: [...BASE, ...P(["hk.", "maint.", "inventory.view", "clearance."]), "report.ops"],
+  KOORD_RESEPSIONIS: [
+    ...BASE,
+    "reservation.create",
+    "reservation.update",
+    "reservation.cancel",
+    "reservation.export",
+    "reservation.checkin",
+    "reservation.checkout",
+    "clearance.request",
+    "maint.report",
+    "report.ops",
+    "news.manage",
+  ],
+  KOORD_KEUANGAN: [...BASE, ...P(["payment.", "ledger.", "report."]), "checkout.override"],
+  KOORD_QC: [...BASE, ...P(["qc.", "hk.view", "clearance."]), "maint.view", "report.ops"],
+  KOORD_TEKNISI: [...BASE, ...P(["maint.", "inventory."]), "report.ops"],
+  RESEPSIONIS: [
+    ...BASE,
+    "reservation.create",
+    "reservation.update",
+    "reservation.cancel",
+    "reservation.checkin",
+    "reservation.checkout",
+    "clearance.request",
+    "maint.report",
+  ],
+  BENDAHARA: [...BASE, "payment.create", "payment.export", "ledger.view", "report.finance"],
+  STAFF_KEUANGAN: [...BASE, "payment.export", "ledger.view", "report.finance"],
+  QC: [...BASE, "qc.inspect", "hk.view", "clearance.inspect", "maint.view"],
+  TEKNISI: [...BASE, "maint.view", "maint.work", "maint.report", "inventory.view"],
+  PETUGAS_GEDUNG: [...BASE, "hk.view", "hk.clean", "maint.view", "maint.report"],
+};
+
+export const ROOM_STATUS: Record<string, string> = {
+  READY: "Siap Huni",
+  DIRTY: "Menunggu Bersih",
+  CLEANING: "Sedang Dibersihkan",
+  WAITING_QC: "Menunggu QC",
+  MAINTENANCE: "Perlu Perbaikan",
+  CLOSED: "Closed",
+};
+export const RES_STATUS: Record<string, string> = {
+  BOOKING: "Booking",
+  CHECKIN: "Menginap / Berlangsung",
+  CHECKOUT: "Selesai",
+  BATAL: "Dibatalkan",
+};
+export const CATEGORY: Record<string, string> = {
+  JEMAAH: "Jemaah Haji / Umrah",
+  INSTANSI: "Instansi / Lembaga",
+  UMUM: "Tamu Umum",
+};
+export const MAINT_STATUS: Record<string, string> = {
+  PENDING: "Pending",
+  IN_PROGRESS: "Sedang Dikerjakan",
+  MENUNGGU_QC: "Menunggu Cek QC",
+  RESOLVED: "Resolved",
+  DITOLAK: "Ditolak",
+};
+export const MAINT_CATEGORY: Record<string, string> = {
+  LISTRIK: "Listrik",
+  AIR: "Air & Sanitasi",
+  AC: "AC / Pendingin",
+  FURNITUR: "Furnitur",
+  BANGUNAN: "Bangunan",
+  KEBERSIHAN: "Kebersihan",
+  LAINNYA: "Lainnya",
+};
+export const SEVERITY: Record<string, string> = { RINGAN: "Ringan", SEDANG: "Sedang", BERAT: "Berat" };
+export const PAY_METHOD: Record<string, string> = {
+  TUNAI: "Tunai",
+  TRANSFER: "Transfer Bank",
+  QRIS: "QRIS",
+  PNBP: "Setoran PNBP / SIMPONI",
+  KODE_BILLING: "Kode Billing",
+  VIRTUAL_ACCOUNT: "Virtual Account",
+};
+export const CLEARANCE_STATUS: Record<string, string> = {
+  MENUNGGU_CEK: "Menunggu Pemeriksaan",
+  LOLOS: "Lengkap — Lolos",
+  TEMUAN: "Ada Temuan (Rusak/Hilang)",
+  DENDA_DITETAPKAN: "Denda Ditetapkan",
+  DIBEBASKAN: "Temuan Dibebaskan",
+};
+export const BUILDING_KIND: Record<string, string> = {
+  PENGINAPAN: "Penginapan",
+  PERTEMUAN: "Ruang Pertemuan / Aula",
+  MANASIK: "Lapangan Manasik",
+  MASJID: "Masjid",
+  KANTOR: "Perkantoran",
+};
+export const FACILITY_KIND: Record<string, string> = {
+  SERBAGUNA: "Gedung Serbaguna",
+  AULA: "Aula",
+  RUANG_RAPAT: "Ruang Rapat",
+  MANASIK: "Lapangan Manasik",
+  MASJID: "Masjid",
+};
+export const ROOM_TYPES = ["Standard", "VIP", "Suite", "Ekonomi", "Standar", "Superior"];
+export const BED_TYPES = [
+  "Double Bed",
+  "2 Single Bed",
+  "3 Single Bed",
+  "4 Single Bed",
+  "6 Single Bed",
+  "8 Single Bed",
+];
+export const ID_TYPES = ["KTP", "SIM", "Paspor", "Kartu Pegawai"];
+export const RES_TABS = [
+  { key: "KAMAR", label: "Kamar" },
+  { key: "SERBAGUNA", label: "Serbaguna" },
+  { key: "AULA", label: "Aula" },
+  { key: "RUANG_RAPAT", label: "Ruang Rapat" },
+  { key: "MANASIK", label: "Manasik" },
+  { key: "MASJID", label: "Masjid" },
+] as const;
+export type ResTab = (typeof RES_TABS)[number]["key"];
+
+export const opts = (m: Record<string, string>) =>
+  Object.entries(m).map(([value, label]) => ({ value, label }));
+export const listOpts = (l: readonly string[]) => l.map((v) => ({ value: v, label: v }));
+
+export const rupiah = (n: number | null | undefined) =>
+  "Rp " + Math.round(Number(n ?? 0)).toLocaleString("id-ID");
+export const num = (n: number | null | undefined) => Number(n ?? 0).toLocaleString("id-ID");
+
+/** Today's date (YYYY-MM-DD) in Jakarta time. */
+export function todayWIB(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+}
+export function fmtDate(
+  iso: string | null | undefined,
+  o: Intl.DateTimeFormatOptions = { day: "2-digit", month: "short", year: "numeric" },
+): string {
+  if (!iso) return "-";
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00+07:00` : iso);
+  return new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", ...o }).format(d);
+}
+export const fmtDateTime = (iso: string | null | undefined) =>
+  fmtDate(iso, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+export function addDays(iso: string, n: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+export function diffDays(a: string, b: string): number {
+  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+}
+
+/**
+ * Billing rules for one reservation line.
+ * Rooms are charged per night (minimum 1); other facilities per day, both dates included.
+ */
+export function unitsFor(tab: string, start: string, end: string): number {
+  const d = diffDays(start, end);
+  return tab === "KAMAR" ? Math.max(1, d) : Math.max(1, d + 1);
+}
+/** Whether an existing booking [bStart,bEnd] blocks a requested stay on the same unit. */
+export function overlaps(tab: string, start: string, end: string, bStart: string, bEnd: string) {
+  // A room frees up on its check-out day; a hall is taken on every day of its booking.
+  return tab === "KAMAR" ? start < bEnd && end > bStart : start <= bEnd && end >= bStart;
+}
+/** Whether a booking line occupies its unit on a given day. */
+export function occupiesOn(tab: string, day: string, bStart: string, bEnd: string) {
+  return tab === "KAMAR"
+    ? bStart <= day && (day < bEnd || bStart === bEnd)
+    : bStart <= day && day <= bEnd;
+}
+export function grandTotal(subtotal: number, discount: number): number {
+  return Math.max(0, subtotal - Math.max(0, discount));
+}
+
+/** Head tags for a signed-in screen. */
+export function pageHead(title: string, description: string) {
+  const full = `${title} — SIM Asrama Haji Jakarta`;
+  return {
+    meta: [
+      { title: full },
+      { name: "description", content: description },
+      { property: "og:title", content: full },
+      { property: "og:description", content: description },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+      { name: "robots", content: "noindex" },
+    ],
+  };
+}
