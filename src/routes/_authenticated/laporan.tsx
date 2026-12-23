@@ -1,15 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PageHeader, Panel } from "@/components/sim/kit";
+import { ReportsPage } from "@/components/sim/reports";
 import { pageHead } from "@/lib/sim";
-
-export const Route = createFileRoute("/_authenticated/laporan")({
-  head: () => pageHead("Laporan", "Laporan — SIM Asrama Haji Jakarta."),
-  component: () => (
-    <>
-      <PageHeader title="Laporan" />
-      <Panel>
-        <p className="py-10 text-center text-sm text-muted-foreground">Halaman ini belum selesai dibangun.</p>
-      </Panel>
-    </>
-  ),
-});
+export const Route = createFileRoute("/_authenticated/laporan")({ head: () => pageHead("Laporan", "Laporan reservasi, keuangan, dan operasional Asrama Haji Jakarta."), component: ReportsPage });

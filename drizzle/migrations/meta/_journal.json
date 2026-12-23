@@ -8,6 +8,13 @@
       "when": 1798040064112,
       "tag": "0000_init_sim_asrama_haji",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798041931579,
+      "tag": "0001_add_housekeeping_evidence",
+      "breakpoints": true
     }
   ]
 }

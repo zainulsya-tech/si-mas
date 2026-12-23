@@ -688,6 +688,8 @@ export type Database = {
           bed_type: string
           building_id: string
           capacity: number
+          cleaning_checklist: string | null
+          cleaning_photo_path: string | null
           code: string
           floor: number
           id: string
@@ -702,6 +704,8 @@ export type Database = {
           bed_type?: string
           building_id: string
           capacity?: number
+          cleaning_checklist?: string | null
+          cleaning_photo_path?: string | null
           code: string
           floor?: number
           id?: string
@@ -715,6 +719,8 @@ export type Database = {
           bed_type?: string
           building_id?: string
           capacity?: number
+          cleaning_checklist?: string | null
+          cleaning_photo_path?: string | null
           code?: string
           floor?: number
           id?: string

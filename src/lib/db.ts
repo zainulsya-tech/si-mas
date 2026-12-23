@@ -2,7 +2,7 @@
 // Loosely-typed data access used by the generic table/form screens.
 import { supabase } from "@/integrations/supabase/client";
 
-export type Row = Record<string, any>;
+export type Row = any;
 
 /** A table query without per-table typing, for screens driven by configuration. */
 export const db = (table: string) => supabase.from(table as never) as any;

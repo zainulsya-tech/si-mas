@@ -210,3 +210,13 @@
     background: white;
   }
 }
+
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  body { background: white; print-color-adjust: exact; }
+  .no-print, header, nav { display: none !important; }
+  main { padding: 0 !important; }
+  .print\:block { display: block !important; }
+  table { font-size: 10px; }
+  tr { break-inside: avoid; }
+}
