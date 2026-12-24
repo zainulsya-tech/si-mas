@@ -201,6 +201,52 @@ export type Database = {
           },
         ]
       }
+      daily_cleaning_tasks: {
+        Row: {
+          building_code: string | null
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          skip_reason: string | null
+          source_id: string | null
+          status: string
+          task_date: string
+          task_type: string
+          unit_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          building_code?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          skip_reason?: string | null
+          source_id?: string | null
+          status?: string
+          task_date: string
+          task_type: string
+          unit_code: string
+        }
+        Update: {
+          building_code?: string | null
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          skip_reason?: string | null
+          source_id?: string | null
+          status?: string
+          task_date?: string
+          task_type?: string
+          unit_code?: string
+        }
+        Relationships: []
+      }
       facilities: {
         Row: {
           active: boolean
@@ -477,6 +523,28 @@ export type Database = {
           nip?: string | null
           phone?: string | null
           username?: string
+        }
+        Relationships: []
+      }
+      public_areas: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
         }
         Relationships: []
       }
@@ -842,6 +910,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_session_has_aal2: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       dashboard_monthly: {
         Args: { _year: number }
         Returns: {

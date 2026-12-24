@@ -6,3 +6,12 @@
 - [x] Pemeliharaan, kebersihan, QC, clearance, dan inventaris.
 - [x] Administrasi pengguna, hak akses, sesi, audit, dan pengaturan.
 - [x] Profil, Bantuan, pengujian browser, dan perbaikan akhir.
+
+## Penyelarasan dengan bundle referensi
+
+- [ ] Pembersihan Harian: papan/kartu tugas per gedung dengan status dan catatan.
+- [ ] Master Data: daftar Area Umum yang dapat dikelola.
+- [ ] Laporan Pembersihan Harian dengan rentang tanggal dan ekspor.
+- [ ] Verifikasi autentikator TOTP untuk Admin/Super Admin, dikuatkan oleh RLS.
+- [ ] Ganti logo/favicon dan samakan palet warna dengan bundle.
+- [ ] Tambah alamat rute referensi dan pertahankan pengalihan dari alamat lama.

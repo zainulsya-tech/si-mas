@@ -36,6 +36,13 @@
       "when": 1798043104827,
       "tag": "0004_enforce_operational_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798073619208,
+      "tag": "0005_add_daily_cleaning_and_mfa_guard",
+      "breakpoints": true
     }
   ]
 }
