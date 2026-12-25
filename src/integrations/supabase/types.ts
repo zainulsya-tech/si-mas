@@ -204,11 +204,13 @@ export type Database = {
       daily_cleaning_tasks: {
         Row: {
           building_code: string | null
+          checklist: NonNullable<Json>
           completed_at: string | null
           completed_by: string | null
           created_at: string
           id: string
           notes: string | null
+          photo_paths: string[]
           skip_reason: string | null
           source_id: string | null
           status: string
@@ -219,11 +221,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           building_code?: string | null
+          checklist?: NonNullable<Json>
           completed_at?: string | null
           completed_by?: string | null
           created_at?: string
           id?: string
           notes?: string | null
+          photo_paths?: string[]
           skip_reason?: string | null
           source_id?: string | null
           status?: string
@@ -233,11 +237,13 @@ export type Database = {
         }
         Update: {
           building_code?: string | null
+          checklist?: NonNullable<Json>
           completed_at?: string | null
           completed_by?: string | null
           created_at?: string
           id?: string
           notes?: string | null
+          photo_paths?: string[]
           skip_reason?: string | null
           source_id?: string | null
           status?: string
@@ -932,6 +938,10 @@ export type Database = {
       }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       login_identity: { Args: { _identifier: string }; Returns: string }
+      prepare_daily_cleaning: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       verify_document: {
         Args: { _code: string }
         Returns: {

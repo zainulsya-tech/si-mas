@@ -24,6 +24,7 @@ import { Route as AuthenticatedAdminHakAksesRouteImport } from './routes/_authen
 import { Route as AuthenticatedAdminPengaturanRouteImport } from './routes/_authenticated/admin.pengaturan'
 import { Route as AuthenticatedAdminPenggunaRouteImport } from './routes/_authenticated/admin.pengguna'
 import { Route as AuthenticatedAdminSesiRouteImport } from './routes/_authenticated/admin.sesi'
+import { Route as AuthenticatedOperasionalHarianRouteImport } from './routes/_authenticated/operasional.harian'
 import { Route as AuthenticatedPemeliharaanClearanceRouteImport } from './routes/_authenticated/pemeliharaan.clearance'
 import { Route as AuthenticatedPemeliharaanDaftarRouteImport } from './routes/_authenticated/pemeliharaan.daftar'
 import { Route as AuthenticatedPemeliharaanKebersihanRouteImport } from './routes/_authenticated/pemeliharaan.kebersihan'
@@ -109,6 +110,12 @@ const AuthenticatedAdminSesiRoute = AuthenticatedAdminSesiRouteImport.update({
   path: '/admin/sesi',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedOperasionalHarianRoute =
+  AuthenticatedOperasionalHarianRouteImport.update({
+    id: '/operasional/harian',
+    path: '/operasional/harian',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPemeliharaanClearanceRoute =
   AuthenticatedPemeliharaanClearanceRouteImport.update({
     id: '/pemeliharaan/clearance',
@@ -167,6 +174,7 @@ export interface FileRoutesByFullPath {
   '/admin/pengaturan': typeof AuthenticatedAdminPengaturanRoute
   '/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
   '/admin/sesi': typeof AuthenticatedAdminSesiRoute
+  '/operasional/harian': typeof AuthenticatedOperasionalHarianRoute
   '/pemeliharaan/clearance': typeof AuthenticatedPemeliharaanClearanceRoute
   '/pemeliharaan/daftar': typeof AuthenticatedPemeliharaanDaftarRoute
   '/pemeliharaan/kebersihan': typeof AuthenticatedPemeliharaanKebersihanRoute
@@ -190,6 +198,7 @@ export interface FileRoutesByTo {
   '/admin/pengaturan': typeof AuthenticatedAdminPengaturanRoute
   '/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
   '/admin/sesi': typeof AuthenticatedAdminSesiRoute
+  '/operasional/harian': typeof AuthenticatedOperasionalHarianRoute
   '/pemeliharaan/clearance': typeof AuthenticatedPemeliharaanClearanceRoute
   '/pemeliharaan/daftar': typeof AuthenticatedPemeliharaanDaftarRoute
   '/pemeliharaan/kebersihan': typeof AuthenticatedPemeliharaanKebersihanRoute
@@ -215,6 +224,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/pengaturan': typeof AuthenticatedAdminPengaturanRoute
   '/_authenticated/admin/pengguna': typeof AuthenticatedAdminPenggunaRoute
   '/_authenticated/admin/sesi': typeof AuthenticatedAdminSesiRoute
+  '/_authenticated/operasional/harian': typeof AuthenticatedOperasionalHarianRoute
   '/_authenticated/pemeliharaan/clearance': typeof AuthenticatedPemeliharaanClearanceRoute
   '/_authenticated/pemeliharaan/daftar': typeof AuthenticatedPemeliharaanDaftarRoute
   '/_authenticated/pemeliharaan/kebersihan': typeof AuthenticatedPemeliharaanKebersihanRoute
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/admin/pengaturan'
     | '/admin/pengguna'
     | '/admin/sesi'
+    | '/operasional/harian'
     | '/pemeliharaan/clearance'
     | '/pemeliharaan/daftar'
     | '/pemeliharaan/kebersihan'
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/admin/pengaturan'
     | '/admin/pengguna'
     | '/admin/sesi'
+    | '/operasional/harian'
     | '/pemeliharaan/clearance'
     | '/pemeliharaan/daftar'
     | '/pemeliharaan/kebersihan'
@@ -287,6 +299,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/pengaturan'
     | '/_authenticated/admin/pengguna'
     | '/_authenticated/admin/sesi'
+    | '/_authenticated/operasional/harian'
     | '/_authenticated/pemeliharaan/clearance'
     | '/_authenticated/pemeliharaan/daftar'
     | '/_authenticated/pemeliharaan/kebersihan'
@@ -410,6 +423,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminSesiRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/operasional/harian': {
+      id: '/_authenticated/operasional/harian'
+      path: '/operasional/harian'
+      fullPath: '/operasional/harian'
+      preLoaderRoute: typeof AuthenticatedOperasionalHarianRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/pemeliharaan/clearance': {
       id: '/_authenticated/pemeliharaan/clearance'
       path: '/pemeliharaan/clearance'
@@ -474,6 +494,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminPengaturanRoute: typeof AuthenticatedAdminPengaturanRoute
   AuthenticatedAdminPenggunaRoute: typeof AuthenticatedAdminPenggunaRoute
   AuthenticatedAdminSesiRoute: typeof AuthenticatedAdminSesiRoute
+  AuthenticatedOperasionalHarianRoute: typeof AuthenticatedOperasionalHarianRoute
   AuthenticatedPemeliharaanClearanceRoute: typeof AuthenticatedPemeliharaanClearanceRoute
   AuthenticatedPemeliharaanDaftarRoute: typeof AuthenticatedPemeliharaanDaftarRoute
   AuthenticatedPemeliharaanKebersihanRoute: typeof AuthenticatedPemeliharaanKebersihanRoute
@@ -495,6 +516,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminPengaturanRoute: AuthenticatedAdminPengaturanRoute,
   AuthenticatedAdminPenggunaRoute: AuthenticatedAdminPenggunaRoute,
   AuthenticatedAdminSesiRoute: AuthenticatedAdminSesiRoute,
+  AuthenticatedOperasionalHarianRoute: AuthenticatedOperasionalHarianRoute,
   AuthenticatedPemeliharaanClearanceRoute:
     AuthenticatedPemeliharaanClearanceRoute,
   AuthenticatedPemeliharaanDaftarRoute: AuthenticatedPemeliharaanDaftarRoute,

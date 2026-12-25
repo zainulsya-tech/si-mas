@@ -105,7 +105,7 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
         toast.error(`${f.label} wajib diisi.`);
         return;
       }
-      payload[f.name] = f.type === "number" ? Number(raw || 0) : raw === "" ? null : raw;
+      payload[f.name] = f.name === "active" ? raw === "true" : f.type === "number" ? Number(raw || 0) : raw === "" ? null : raw;
       if (f.type === "number" && Number.isNaN(payload[f.name])) {
         toast.error(`${f.label} harus berupa angka.`);
         return;
