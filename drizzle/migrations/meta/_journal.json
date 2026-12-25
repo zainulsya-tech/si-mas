@@ -43,6 +43,13 @@
       "when": 1798073619208,
       "tag": "0005_add_daily_cleaning_and_mfa_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798186897103,
+      "tag": "0006_remove_required_admin_mfa",
+      "breakpoints": true
     }
   ]
 }
