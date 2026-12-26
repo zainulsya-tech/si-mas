@@ -1,0 +1,12 @@
+ALTER POLICY "read perms" ON public.role_permissions USING ((role IN (SELECT ur.role FROM public.user_roles ur WHERE ur.user_id = (SELECT auth.uid()))) OR (SELECT public.has_permission('rbac.manage')));
+ALTER POLICY "staff read" ON public.clearances USING ((SELECT public.has_permission('clearance.inspect')) OR (SELECT public.has_permission('clearance.fine')) OR (SELECT public.has_permission('reservation.checkout')));
+ALTER POLICY "staff read" ON public.payments USING ((SELECT public.has_permission('payment.create')) OR (SELECT public.has_permission('payment.void')) OR (SELECT public.has_permission('payment.export')) OR (SELECT public.has_permission('ledger.view')) OR (SELECT public.has_permission('report.finance')));
+ALTER POLICY "staff read profiles" ON public.profiles USING ((id = (SELECT auth.uid())) OR (SELECT public.has_permission('users.view')));
+ALTER POLICY "staff read" ON public.reservations USING ((SELECT public.has_permission('reservation.view')));
+ALTER POLICY "read chat" ON public.chat_messages USING ((SELECT public.has_permission('chat.use')));
+ALTER POLICY "staff read" ON public.reservation_items USING ((SELECT public.has_permission('reservation.view')));
+ALTER POLICY "staff delete" ON public.reservation_items USING ((SELECT public.has_permission('reservation.delete')));
+ALTER POLICY "staff read" ON public.maintenance_tickets USING ((SELECT public.has_permission('maint.view')) OR (SELECT public.has_permission('maint.report')) OR (SELECT public.has_permission('maint.assign')) OR (SELECT public.has_permission('maint.work')) OR (SELECT public.has_permission('qc.inspect')));
+ALTER POLICY "staff read" ON public.rooms USING ((SELECT public.has_permission('master.view')) OR (SELECT public.has_permission('reservation.view')) OR (SELECT public.has_permission('hk.view')) OR (SELECT public.has_permission('hk.clean')) OR (SELECT public.has_permission('qc.inspect')) OR (SELECT public.has_permission('maint.view')) OR (SELECT public.has_permission('reservation.checkin')) OR (SELECT public.has_permission('reservation.checkout')));
+ALTER POLICY "staff read" ON public.inventory_items USING ((SELECT public.has_permission('inventory.view')) OR (SELECT public.has_permission('inventory.edit')) OR (SELECT public.has_permission('inventory.delete')));
+ALTER POLICY "staff read" ON public.app_settings USING ((SELECT public.has_permission('settings.manage')));

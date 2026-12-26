@@ -57,6 +57,13 @@
       "when": 1798187126659,
       "tag": "0007_complete_daily_cleaning_workflow",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798256830716,
+      "tag": "0008_restrict_overbroad_read_policies",
+      "breakpoints": true
     }
   ]
 }
