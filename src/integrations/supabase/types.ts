@@ -842,6 +842,25 @@ export type Database = {
         }
         Relationships: []
       }
+      user_active_roles: {
+        Row: {
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          role: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          role?: Database["public"]["Enums"]["app_role"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           id: string
@@ -916,6 +935,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      active_role_of: {
+        Args: { _user_id: string }
+        Returns: Database["public"]["Enums"]["app_role"]
+      }
       admin_session_has_aal2: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -941,6 +964,10 @@ export type Database = {
       prepare_daily_cleaning: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      set_active_role: {
+        Args: { _role: Database["public"]["Enums"]["app_role"] }
+        Returns: boolean
       }
       verify_document: {
         Args: { _code: string }
