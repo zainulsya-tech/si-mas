@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Pencil, Plus, Printer, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +24,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
-import { DataTable, Field, SelectBox, type Col, type Opt } from "./kit";
+import { todayWIB } from "@/lib/sim";
+import { DataTable, Field, PrintHeader, SelectBox, docNo, type Col, type Opt } from "./kit";
+import { useExportPreview } from "./export-preview";
 
 export type FieldDef = {
   name: string;
@@ -51,6 +53,14 @@ export type CrudConfig = {
   canDelete: boolean;
   nameOf: (r: Row) => string;
   rowActions?: (r: Row) => ReactNode;
+  /** Judul dokumen saat cetak; bawaan memakai nama entitas. */
+  title?: string;
+  /** Awalan nomor dokumen cetak, contoh: MTC. */
+  docPrefix?: string;
+  /** Kolom ekspor Excel dan cetak. Bila ada, tombol ekspor dan cetak tampil. */
+  exportRows?: (rows: Row[]) => { headers: string[]; values: (string | number)[][] };
+  /** Dipanggil setelah data berhasil disimpan; dipakai untuk menyelaraskan status unit terkait. */
+  afterSave?: (row: Row, mode: "insert" | "update") => Promise<void> | void;
 };
 
 const ALL = "__ALL__";
@@ -68,6 +78,7 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [toDelete, setToDelete] = useState<Row | null>(null);
+  const { openExcel, openPdf } = useExportPreview();
 
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase();
@@ -123,6 +134,13 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
           : "Gagal menyimpan. Periksa hak akses Anda.",
       );
       return;
+    }
+    if (cfg.afterSave) {
+      try {
+        await cfg.afterSave({ ...editing, ...payload }, editing ? "update" : "insert");
+      } catch (e) {
+        console.error("afterSave failed", e);
+      }
     }
     void audit(editing ? "UBAH" : "TAMBAH", cfg.entity, cfg.nameOf({ ...editing, ...payload }));
     toast.success(`${cfg.entity} tersimpan.`);
@@ -180,10 +198,21 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
       : []),
   ];
 
+  const exportSheet = () => {
+    if (!cfg.exportRows) return null;
+    const { headers, values } = cfg.exportRows(rows);
+    return {
+      title: cfg.title ?? cfg.entity,
+      filename: `${cfg.entity.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${todayWIB()}.xlsx`,
+      doc: docNo(cfg.docPrefix ?? "DATA"),
+      sections: [{ headers, rows: values }],
+    };
+  };
+
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
+      <div className="no-print flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[150px] flex-1 sm:min-w-[200px]">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             className="pl-9"
@@ -196,7 +225,7 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
         {(cfg.filters ?? []).map((f, i) => (
           <SelectBox
             key={f.label}
-            className="w-44"
+            className="w-full min-w-0 sm:w-44"
             label={f.label}
             value={filters[i] ?? ALL}
             onChange={(v) => setFilters((p) => Object.assign([...p], { [i]: v }))}
@@ -211,7 +240,7 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
               setFilters([]);
             }}
           >
-            Reset Filter
+            Reset filter
           </Button>
         )}
         {cfg.canWrite && (
@@ -219,8 +248,32 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
             <Plus /> Tambah
           </Button>
         )}
+        {cfg.exportRows && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              const s = exportSheet();
+              if (s) openPdf(s);
+            }}
+          >
+            <Printer /> Cetak PDF
+          </Button>
+        )}
+        {cfg.exportRows && (
+          <Button
+            variant="outline"
+            disabled={q.isLoading || q.isError || rows.length === 0}
+            onClick={() => {
+              const s = exportSheet();
+              if (s) openExcel(s);
+            }}
+          >
+            <Download /> Unduh Excel
+          </Button>
+        )}
       </div>
-      <DataTable cols={cols} rows={rows} loading={q.isLoading} onReload={() => void q.refetch()} />
+      {cfg.exportRows && <PrintHeader title={cfg.title ?? cfg.entity} doc={docNo(cfg.docPrefix ?? "DATA")} />}
+      <DataTable cols={cols} rows={rows} loading={q.isLoading} error={q.isError} onReload={() => void q.refetch()} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
@@ -230,13 +283,13 @@ export function CrudTable({ cfg }: { cfg: CrudConfig }) {
             </DialogTitle>
             <DialogDescription>Lengkapi data lalu simpan.</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {cfg.fields.map((f) => (
               <Field
                 key={f.name}
                 label={f.label}
                 required={f.required ?? false}
-                className={f.full || f.type === "textarea" ? "col-span-2" : ""}
+                className={f.full || f.type === "textarea" ? "sm:col-span-2" : ""}
               >
                 {f.type === "select" ? (
                   <SelectBox

@@ -60,7 +60,7 @@ export const ROLES = {
     group: "Staf Pelayanan & Operasional",
     dept: DEPT.KEUANGAN,
   },
-  QC: { label: "Quality Control (QC)", group: "Staf Pelayanan & Operasional", dept: DEPT.QC },
+  QC: { label: "Kendali Mutu (QC)", group: "Staf Pelayanan & Operasional", dept: DEPT.QC },
   TEKNISI: { label: "Teknisi & Sarpras", group: "Staf Pelayanan & Operasional", dept: DEPT.TEKNIK },
   PETUGAS_GEDUNG: {
     label: "Petugas Gedung",
@@ -74,25 +74,25 @@ export const roleLabel = (r: string | null | undefined) =>
   r && r in ROLES ? ROLES[r as RoleKey].label : "-";
 
 export const PERM_GROUPS: { key: string; label: string; perms: [string, string][] }[] = [
-  { key: "dashboard", label: "Dasbor", perms: [["dashboard.view", "Read"]] },
+  { key: "dashboard", label: "Dasbor", perms: [["dashboard.view", "Lihat"]] },
   {
     key: "reservation",
     label: "Reservasi",
     perms: [
-      ["reservation.view", "Read"],
-      ["reservation.create", "Create"],
-      ["reservation.update", "Update"],
-      ["reservation.cancel", "Cancel"],
-      ["reservation.delete", "Delete (hard)"],
-      ["reservation.export", "Export"],
+      ["reservation.view", "Lihat"],
+      ["reservation.create", "Buat"],
+      ["reservation.update", "Ubah"],
+      ["reservation.cancel", "Batalkan"],
+      ["reservation.delete", "Hapus permanen"],
+      ["reservation.export", "Ekspor"],
       ["reservation.checkin", "Check-in"],
       ["reservation.checkout", "Check-out"],
-      ["checkout.override", "Override piutang"],
+      ["checkout.override", "Loloskan meski ada piutang"],
     ],
   },
   {
     key: "clearance",
-    label: "Clearance Check-out",
+    label: "Pemeriksaan Check-out",
     perms: [
       ["clearance.request", "Minta cek"],
       ["clearance.inspect", "Periksa unit"],
@@ -103,16 +103,16 @@ export const PERM_GROUPS: { key: string; label: string; perms: [string, string][
     key: "payment",
     label: "Pembayaran & Kwitansi",
     perms: [
-      ["payment.create", "Create"],
-      ["payment.void", "Cancel (void)"],
-      ["payment.export", "Export"],
+      ["payment.create", "Buat"],
+      ["payment.void", "Batalkan (void)"],
+      ["payment.export", "Ekspor"],
     ],
   },
   {
     key: "ledger",
     label: "Buku Besar Keuangan",
     perms: [
-      ["ledger.view", "Read"],
+      ["ledger.view", "Lihat"],
       ["report.finance", "Laporan keuangan"],
     ],
   },
@@ -120,26 +120,26 @@ export const PERM_GROUPS: { key: string; label: string; perms: [string, string][
     key: "master",
     label: "Data Master",
     perms: [
-      ["master.view", "Read"],
-      ["master.edit", "Create / Update"],
-      ["master.delete", "Delete"],
+      ["master.view", "Lihat"],
+      ["master.edit", "Buat / Ubah"],
+      ["master.delete", "Hapus"],
     ],
   },
   {
     key: "hk",
-    label: "Housekeeping",
+    label: "Kebersihan Kamar",
     perms: [
-      ["hk.view", "Read"],
+      ["hk.view", "Lihat"],
       ["hk.clean", "Kerjakan"],
     ],
   },
-  { key: "qc", label: "Quality Control", perms: [["qc.inspect", "Periksa"]] },
+  { key: "qc", label: "Kendali Mutu (QC)", perms: [["qc.inspect", "Periksa"]] },
   {
     key: "maint",
     label: "Pemeliharaan",
     perms: [
-      ["maint.view", "Read"],
-      ["maint.report", "Create (lapor)"],
+      ["maint.view", "Lihat"],
+      ["maint.report", "Buat (lapor)"],
       ["maint.assign", "Tugaskan / Tolak"],
       ["maint.work", "Kerjakan"],
     ],
@@ -148,26 +148,26 @@ export const PERM_GROUPS: { key: string; label: string; perms: [string, string][
     key: "inventory",
     label: "Inventaris",
     perms: [
-      ["inventory.view", "Read"],
-      ["inventory.edit", "Create / Update"],
-      ["inventory.delete", "Delete"],
+      ["inventory.view", "Lihat"],
+      ["inventory.edit", "Buat / Ubah"],
+      ["inventory.delete", "Hapus"],
     ],
   },
-  { key: "notes", label: "Agenda & Catatan", perms: [["news.manage", "Kelola What's New"]] },
+  { key: "notes", label: "Agenda & Catatan", perms: [["news.manage", "Kelola Pengumuman"]] },
   {
     key: "report",
     label: "Laporan Operasional",
     perms: [
-      ["report.ops", "Read"],
-      ["report.export", "Export"],
+      ["report.ops", "Lihat"],
+      ["report.export", "Ekspor"],
     ],
   },
   {
     key: "users",
     label: "Pengguna",
     perms: [
-      ["users.view", "Read"],
-      ["users.manage", "Create / Update / Delete"],
+      ["users.view", "Lihat"],
+      ["users.manage", "Buat / Ubah / Hapus"],
     ],
   },
   {
@@ -175,7 +175,7 @@ export const PERM_GROUPS: { key: string; label: string; perms: [string, string][
     label: "Sistem & Keamanan",
     perms: [
       ["settings.manage", "Pengaturan"],
-      ["audit.view", "Audit trail"],
+      ["audit.view", "Jejak audit"],
       ["sessions.manage", "Sesi aktif"],
       ["rbac.manage", "Ubah matriks izin"],
     ],
@@ -241,10 +241,34 @@ export const ROOM_STATUS: Record<string, string> = {
   CLEANING: "Sedang Dibersihkan",
   WAITING_QC: "Menunggu QC",
   MAINTENANCE: "Perlu Perbaikan",
-  CLOSED: "Closed",
+  CLOSED: "Ditutup",
 };
+export const FACILITY_STATUS: Record<string, string> = {
+  READY: "Siap Pakai",
+  DIRTY: "Menunggu Dibersihkan",
+  CLEANING: "Sedang Dibersihkan",
+  MAINTENANCE: "Perbaikan",
+  CLOSED: "Ditutup",
+};
+/** Status fasilitas yang tidak boleh dipesan. */
+export const FACILITY_BLOCKED = ["MAINTENANCE", "CLOSED"];
+/** Status kamar yang tidak boleh dipilih untuk reservasi baru atau check-in. */
+export const ROOM_BLOCKED = ["MAINTENANCE", "CLOSED"];
+/** Apakah unit (kamar atau fasilitas) sedang diperbaiki atau ditutup. */
+export function unitBlocked(tab: string, status: string | null | undefined): boolean {
+  const list = tab === "KAMAR" ? ROOM_BLOCKED : FACILITY_BLOCKED;
+  return list.includes(String(status ?? "READY"));
+}
+/** Status fasilitas setelah tiket pemeliharaan berubah. */
+export function facilityStatusOnTicket(ticketStatus: string): string {
+  return ticketStatus === "RESOLVED" ? "DIRTY" : ticketStatus === "DITOLAK" ? "READY" : "MAINTENANCE";
+}
+/** Status kamar setelah tiket pemeliharaan berubah; null berarti status tidak diubah. */
+export function roomStatusOnTicket(ticketStatus: string): string | null {
+  return ticketStatus === "RESOLVED" ? "DIRTY" : null;
+}
 export const RES_STATUS: Record<string, string> = {
-  BOOKING: "Booking",
+  BOOKING: "Dipesan",
   CHECKIN: "Menginap / Berlangsung",
   CHECKOUT: "Selesai",
   BATAL: "Dibatalkan",
@@ -255,10 +279,10 @@ export const CATEGORY: Record<string, string> = {
   UMUM: "Tamu Umum",
 };
 export const MAINT_STATUS: Record<string, string> = {
-  PENDING: "Pending",
+  PENDING: "Menunggu",
   IN_PROGRESS: "Sedang Dikerjakan",
   MENUNGGU_QC: "Menunggu Cek QC",
-  RESOLVED: "Resolved",
+  RESOLVED: "Selesai",
   DITOLAK: "Ditolak",
 };
 export const MAINT_CATEGORY: Record<string, string> = {
@@ -310,6 +334,7 @@ export const BED_TYPES = [
   "8 Single Bed",
 ];
 export const ID_TYPES = ["KTP", "SIM", "Paspor", "Kartu Pegawai"];
+export const USER_TYPES: Record<string, string> = { LOCAL: "Local", AD: "Active Directory (AD)" };
 export const RES_TABS = [
   { key: "KAMAR", label: "Kamar" },
   { key: "SERBAGUNA", label: "Serbaguna" },
@@ -342,6 +367,47 @@ export function fmtDate(
 }
 export const fmtDateTime = (iso: string | null | undefined) =>
   fmtDate(iso, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+/** Tanggal dan jam WIB, contoh: 22 Des 2026, 11.19 WIB. */
+export const fmtDateTimeWIB = (iso: string | null | undefined) => `${fmtDateTime(iso)} WIB`;
+/** Tanggal panjang, contoh: 22 Desember 2026. */
+export const fmtDateLong = (iso: string | null | undefined) =>
+  fmtDate(iso, { day: "numeric", month: "long", year: "numeric" });
+/** Tanggal kalender WIB (YYYY-MM-DD) dari sebuah timestamp. */
+export function isoDateWIB(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date(iso));
+}
+/** Nomor dokumen resmi, contoh: BA/KHU-UPTAHJ/20261222. */
+export function officialDocNo(prefix: string, date = todayWIB()): string {
+  return `${prefix}/KHU-UPTAHJ/${date.replaceAll("-", "")}`;
+}
+/** Nomor invoice reservasi, contoh: INV/KHU-UPTAHJ/2026/12/0002. */
+export function invoiceNo(code: string, date: string | null | undefined): string {
+  const d = (date ?? todayWIB()).slice(0, 10);
+  const digits = String(code ?? "").match(/(\d+)\s*$/)?.[1] ?? "";
+  const seq = digits.padStart(4, "0").slice(-4) || "0001";
+  return `INV/KHU-UPTAHJ/${d.slice(0, 4)}/${d.slice(5, 7)}/${seq}`;
+}
+const TERBILANG_SATUAN = ["", "satu", "dua", "tiga", "empat", "lima", "enam", "tujuh", "delapan", "sembilan", "sepuluh", "sebelas"];
+function angkaTerbilang(n: number): string {
+  if (n < 12) return TERBILANG_SATUAN[n] ?? "";
+  if (n < 20) return `${angkaTerbilang(n - 10)} belas`;
+  if (n < 100) return `${angkaTerbilang(Math.floor(n / 10))} puluh ${angkaTerbilang(n % 10)}`.trim();
+  if (n < 200) return `seratus ${angkaTerbilang(n - 100)}`.trim();
+  if (n < 1000) return `${angkaTerbilang(Math.floor(n / 100))} ratus ${angkaTerbilang(n % 100)}`.trim();
+  if (n < 2000) return `seribu ${angkaTerbilang(n - 1000)}`.trim();
+  if (n < 1_000_000) return `${angkaTerbilang(Math.floor(n / 1000))} ribu ${angkaTerbilang(n % 1000)}`.trim();
+  if (n < 1_000_000_000) return `${angkaTerbilang(Math.floor(n / 1_000_000))} juta ${angkaTerbilang(n % 1_000_000)}`.trim();
+  if (n < 1_000_000_000_000) return `${angkaTerbilang(Math.floor(n / 1_000_000_000))} miliar ${angkaTerbilang(n % 1_000_000_000)}`.trim();
+  return `${angkaTerbilang(Math.floor(n / 1_000_000_000_000))} triliun ${angkaTerbilang(n % 1_000_000_000_000)}`.trim();
+}
+/** Angka dalam kata, contoh: 55000 -> "Lima puluh lima ribu rupiah". */
+export function terbilang(n: number | null | undefined): string {
+  const v = Math.round(Number(n ?? 0));
+  if (!Number.isFinite(v) || v === 0) return "Nol rupiah";
+  const words = `${v < 0 ? "minus " : ""}${angkaTerbilang(Math.abs(v)).replace(/\s+/g, " ").trim()}`;
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)} rupiah`;
+}
 export function addDays(iso: string, n: number): string {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);

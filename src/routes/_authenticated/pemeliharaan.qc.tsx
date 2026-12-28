@@ -1,4 +1,2 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { QualityControlPage } from "@/components/sim/operations";
-import { pageHead } from "@/lib/sim";
-export const Route = createFileRoute("/_authenticated/pemeliharaan/qc")({ head: () => pageHead("Quality Control", "Pemeriksaan hasil kebersihan dan perbaikan."), component: QualityControlPage });
+import { createFileRoute, redirect } from "@tanstack/react-router";
+export const Route = createFileRoute("/_authenticated/pemeliharaan/qc")({ beforeLoad: () => { throw redirect({ to: "/operasional/qc" }); } });

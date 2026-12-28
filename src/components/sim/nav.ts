@@ -33,9 +33,9 @@ export const NAV: NavItem[] = [
     label: "Reservasi",
     icon: BedDouble,
     items: [
-      { to: "/reservasi/buat", label: "Buat Reservasi", icon: CalendarPlus, perm: "reservation.create", hint: "Form reservasi: data pemesan di kiri, fasilitas per tab di kanan" },
-      { to: "/reservasi/daftar", label: "Daftar Reservasi", icon: ClipboardList, perm: "reservation.view", hint: "Semua reservasi, check-in, pelunasan, dan check-out" },
-      { to: "/reservasi/denah", label: "Denah & Ketersediaan", icon: LayoutGrid, perm: "reservation.view", hint: "Status kamar per gedung, lantai, dan kalender" },
+      { to: "/reservasi/baru", label: "Buat Reservasi", icon: CalendarPlus, perm: "reservation.create", hint: "Form reservasi: data pemesan di kiri, fasilitas per tab di kanan" },
+      { to: "/reservasi", label: "Daftar Reservasi", icon: ClipboardList, perm: "reservation.view", hint: "Semua reservasi, check-in, pelunasan, dan check-out" },
+      { to: "/ketersediaan", label: "Denah & Ketersediaan", icon: LayoutGrid, anyPerm: ["reservation.view", "hk.view"], hint: "Status kamar per gedung, lantai, dan kalender" },
     ],
   },
   { label: "Master Data", icon: Database, to: "/master", perm: "master.view" },
@@ -44,10 +44,10 @@ export const NAV: NavItem[] = [
     label: "Pemeliharaan",
     icon: Wrench,
     items: [
-      { to: "/pemeliharaan/daftar", label: "Daftar Pemeliharaan", icon: Wrench, perm: "maint.view", hint: "Laporan kerusakan RINGAN/BERAT, penugasan teknisi, dan status perbaikan" },
-      { to: "/pemeliharaan/kebersihan", label: "Kebersihan Kamar", icon: Sparkles, perm: "hk.view", hint: "Antrean pembersihan, checklist, dan foto bukti" },
-      { to: "/pemeliharaan/qc", label: "Quality Control", icon: ClipboardCheck, perm: "qc.inspect", hint: "Periksa hasil kebersihan dan perbaikan" },
-      { to: "/pemeliharaan/clearance", label: "Clearance Check-out", icon: DoorOpen, anyPerm: ["clearance.inspect", "clearance.fine"], hint: "Pemeriksaan kamar saat tamu check-out" },
+      { to: "/operasional/pemeliharaan", label: "Daftar Pemeliharaan", icon: Wrench, perm: "maint.view", hint: "Laporan kerusakan RINGAN/BERAT, penugasan teknisi, dan status perbaikan" },
+      { to: "/operasional/kebersihan", label: "Kebersihan", icon: Sparkles, perm: "hk.view", hint: "Pembersihan harian, prioritas check-out, pasca teknisi, dan area umum per gedung dan lantai" },
+      { to: "/operasional/qc", label: "Kendali Mutu (QC)", icon: ClipboardCheck, perm: "qc.inspect", hint: "Periksa hasil kebersihan dan perbaikan" },
+      { to: "/operasional/clearance", label: "Pemeriksaan Check-out", icon: DoorOpen, anyPerm: ["clearance.inspect", "clearance.fine"], hint: "Pemeriksaan kamar saat tamu check-out" },
     ],
   },
   { label: "Inventaris", icon: Boxes, to: "/inventaris", perm: "inventory.view" },
@@ -56,33 +56,52 @@ export const NAV: NavItem[] = [
     icon: ShieldCheck,
     items: [
       { to: "/admin/pengguna", label: "Pengguna", icon: Users, perm: "users.view", hint: "Akun pengguna, peran, dan penempatan gedung" },
-      { to: "/admin/hak-akses", label: "Matriks Hak Akses", icon: KeyRound, perm: "rbac.manage", hint: "Hak akses tiap divisi (RBAC)" },
+      { to: "/admin/hak-akses", label: "Matriks Hak Akses", icon: KeyRound, anyPerm: ["rbac.manage", "users.view"], hint: "Hak akses tiap divisi (RBAC)" },
       { to: "/admin/sesi", label: "Sesi Aktif", icon: MonitorSmartphone, perm: "sessions.manage", hint: "Perangkat yang sedang login" },
-      { to: "/admin/audit", label: "Audit Trail", icon: History, perm: "audit.view", hint: "Jejak semua perubahan data" },
+      { to: "/admin/audit", label: "Jejak Audit", icon: History, perm: "audit.view", hint: "Jejak semua perubahan data" },
       { to: "/admin/pengaturan", label: "Pengaturan Sistem", icon: Settings, perm: "settings.manage", hint: "Identitas instansi, rekening, dan kebijakan" },
     ],
   },
   { label: "Bantuan", icon: LifeBuoy, to: "/bantuan" },
 ];
 
+export const NAV_MATCH: Record<string, string[]> = { "/laporan": ["/laporan", "/keuangan", "/zona"], "/operasional/pemeliharaan": ["/operasional"] };
+
 export const CRUMBS: [string, string][] = [
   ["/dasbor", "Dasbor"],
-  ["/reservasi/buat", "Reservasi › Buat Reservasi"],
-  ["/reservasi/daftar", "Reservasi › Daftar Reservasi"],
-  ["/reservasi/denah", "Reservasi › Denah & Ketersediaan"],
+  ["/reservasi/baru", "Reservasi › Buat Reservasi"],
+  ["/reservasi", "Reservasi › Daftar Reservasi"],
+  ["/ketersediaan", "Reservasi › Denah & Ketersediaan"],
   ["/master", "Master Data"],
   ["/laporan", "Laporan"],
-  ["/pemeliharaan/daftar", "Pemeliharaan › Daftar Pemeliharaan"],
-  ["/pemeliharaan/kebersihan", "Pemeliharaan › Kebersihan Kamar"],
-  ["/pemeliharaan/qc", "Pemeliharaan › Quality Control"],
-  ["/pemeliharaan/clearance", "Pemeliharaan › Clearance Check-out"],
+  ["/laporan/keuangan", "Laporan › Keuangan"],
+  ["/laporan/operasional", "Laporan › Operasional"],
+  ["/laporan/berita-acara", "Laporan › Berita Acara Harian"],
+  ["/keuangan", "Laporan › Keuangan"],
+  ["/keuangan/buku-besar", "Laporan › Buku Besar"],
+  ["/zona", "Laporan › Ringkasan Zona"],
+  ["/operasional/harian", "Pemeliharaan › Kebersihan"],
+  ["/operasional/pemeliharaan", "Pemeliharaan › Daftar Pemeliharaan"],
+  ["/operasional/kebersihan", "Pemeliharaan › Kebersihan"],
+  ["/operasional/qc", "Pemeliharaan › Kendali Mutu (QC)"],
+  ["/operasional/clearance", "Pemeliharaan › Pemeriksaan Check-out"],
+  ["/chat", "Chat Operasional"],
   ["/inventaris", "Inventaris"],
   ["/admin/pengguna", "Administrasi › Pengguna"],
   ["/admin/hak-akses", "Administrasi › Matriks Hak Akses"],
   ["/admin/sesi", "Administrasi › Sesi Aktif"],
-  ["/admin/audit", "Administrasi › Audit Trail"],
+  ["/admin/audit", "Administrasi › Jejak Audit"],
   ["/admin/pengaturan", "Administrasi › Pengaturan Sistem"],
   ["/bantuan", "Bantuan"],
   ["/profil", "Profil & Keamanan"],
 ];
+
+/** Apakah alamat rute termasuk menu tersebut, termasuk rute alias. */
+export function isPathActive(to: string, path: string): boolean {
+  return path === to || path.startsWith(to + "/") || (NAV_MATCH[to] ?? []).some((m) => path === m || path.startsWith(m + "/"));
+}
+/** Menu aktif dihitung dari alamat rute, termasuk rute alias. */
+export function isNavActive(n: NavItem, path: string): boolean {
+  return n.to ? isPathActive(n.to, path) : (n.items ?? []).some((i) => isPathActive(i.to, path));
+}
 export const HELP_ICON = BookOpen;

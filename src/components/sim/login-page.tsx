@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
 import { Eye, EyeOff, IdCard, KeyRound, Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,8 +16,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import logo from "@/assets/logo.png.asset.json";
-import { APP_VERSION, DEPT, usernameToEmail } from "@/lib/sim";
+import { APP_VERSION, DEPT, ROLE_KEYS, roleLabel, usernameToEmail, type RoleKey } from "@/lib/sim";
+import { activeRoleKey } from "@/hooks/use-me";
+import { setActiveRole } from "@/lib/role.functions";
 import { audit, db } from "@/lib/db";
 import { Field, SelectBox } from "./kit";
 
@@ -32,6 +34,39 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<"REGISTER" | "RESET" | null>(null);
+  const [rolePick, setRolePick] = useState<{ userId: string; roles: RoleKey[] } | null>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const saveActiveRole = useServerFn(setActiveRole);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Fit the card on every screen height: shrink it slightly when the content is taller than the viewport.
+  useEffect(() => {
+    const fit = () => {
+      const card = cardRef.current;
+      const parent = card?.parentElement;
+      if (!card || !parent) return;
+      const style = card.style as CSSStyleDeclaration & { zoom: string };
+      style.zoom = "1";
+      const prevMax = card.style.maxHeight;
+      card.style.maxHeight = "none";
+      const cs = getComputedStyle(parent);
+      const avail = parent.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 1;
+      const natural = card.offsetHeight;
+      card.style.maxHeight = prevMax;
+      if (avail > 0 && natural > avail) style.zoom = String(Math.max(0.4, avail / natural));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    window.addEventListener("orientationchange", fit);
+    const ro = new ResizeObserver(fit);
+    ro.observe(document.documentElement);
+    if (contentRef.current) ro.observe(contentRef.current);
+    return () => {
+      window.removeEventListener("resize", fit);
+      window.removeEventListener("orientationchange", fit);
+      ro.disconnect();
+    };
+  }, []);
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -54,23 +89,61 @@ export function LoginPage() {
     });
     if (err || !data.user) {
       setBusy(false);
-      setError("Username atau kata sandi salah, atau akun belum diaktifkan Administrator.");
+      setError("Nama pengguna atau kata sandi salah, atau akun belum diaktifkan Administrator.");
       return;
     }
     localStorage.setItem("sim.loginAt", String(Date.now()));
     localStorage.setItem("sim.remember", remember ? "1" : "0");
     sessionStorage.setItem("sim.tab", "1");
+    localStorage.removeItem(activeRoleKey(data.user.id));
+    const { data: roleRows } = await db("user_roles").select("role").eq("user_id", data.user.id);
+    const roles = ROLE_KEYS.filter((k) => ((roleRows ?? []) as { role: string }[]).some((x) => x.role === k));
+    if (roles.length > 1) {
+      setBusy(false);
+      setRolePick({ userId: data.user.id, roles });
+      return;
+    }
+    await finishLogin(data.user.id, username.trim().toLowerCase());
+  };
+  const finishLogin = async (userId: string, uname: string) => {
     const s = await db("user_sessions")
-      .insert({ user_id: data.user.id, username: username.trim().toLowerCase(), device: navigator.userAgent.slice(0, 200) })
+      .insert({ user_id: userId, username: uname, device: navigator.userAgent.slice(0, 200) })
       .select("id")
       .maybeSingle();
     if (s.data?.id) localStorage.setItem("sim.sessionId", s.data.id);
-    void audit("LOGIN", "Sesi", "Masuk ke sistem");
+    void audit("LOGIN", "Sesi", `${uname} masuk ke sistem`);
     void navigate({ to: "/dasbor", replace: true });
+  };
+  const pickRole = async (role: RoleKey) => {
+    if (!rolePick) return;
+    const userId = rolePick.userId;
+    setBusy(true);
+    let saved: { ok: boolean; error?: string };
+    try {
+      saved = await saveActiveRole({ data: { role } });
+    } catch {
+      saved = { ok: false, error: "Peran aktif gagal disimpan. Coba lagi." };
+    }
+    if (!saved.ok) {
+      setBusy(false);
+      toast.error(saved.error ?? "Peran aktif gagal disimpan.");
+      await cancelRolePick();
+      return;
+    }
+    localStorage.setItem(activeRoleKey(userId), role);
+    setRolePick(null);
+    await finishLogin(userId, username.trim().toLowerCase());
+    setBusy(false);
+  };
+  const cancelRolePick = async () => {
+    setRolePick(null);
+    ["sim.sessionId", "sim.loginAt", "sim.remember"].forEach((k) => localStorage.removeItem(k));
+    await supabase.auth.signOut();
+    toast.info("Pilih peran untuk melanjutkan. Sesi masuk dibatalkan.");
   };
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-brand-950 p-2 sm:p-6">
+    <div className="relative flex h-dvh w-full items-center justify-center overflow-hidden bg-brand-950 p-2 sm:p-4 lg:p-6">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-15"
@@ -81,32 +154,32 @@ export function LoginPage() {
       />
       <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 h-[28rem] w-[28rem] rounded-full bg-brand-500/40 blur-[120px]" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[30rem] w-[30rem] rounded-full bg-gold/25 blur-[130px]" />
-      <main className="relative z-10 flex max-h-[calc(100dvh-1rem)] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-gold/40 bg-paper text-ink shadow-xl">
-        <div className="overflow-y-auto overscroll-contain">
-          <header className="border-b-2 border-gold bg-linear-to-b from-brand-900 to-brand-600 px-6 pb-5 pt-6 text-center">
+      <main ref={cardRef} className="relative z-10 flex max-h-full w-full max-w-[21.5rem] flex-col overflow-hidden rounded-2xl border border-gold/40 bg-paper text-ink shadow-xl sm:max-w-sm">
+        <div ref={contentRef} className="no-scrollbar overflow-y-auto overscroll-contain">
+          <header className="login-head border-b-2 border-gold bg-linear-to-b from-brand-900 to-brand-600 px-5 pb-3 pt-4 text-center sm:px-6 sm:pb-5 sm:pt-6">
             <img
-              src={logo.url}
+              src={"/logo.png"}
               alt="Logo ASRAMA HAJI JAKARTA"
               width={64}
               height={64}
               fetchPriority="high"
-              className="mx-auto h-16 w-16 object-contain"
+              className="mx-auto h-12 w-12 object-contain sm:h-16 sm:w-16"
             />
-            <h1 className="mt-3 text-lg font-extrabold uppercase tracking-wide text-paper">ASRAMA HAJI JAKARTA</h1>
-            <p className="text-xs font-medium text-gold-soft">SIM - Sistem Informasi Manajemen</p>
-            <span className="mt-3 inline-block rounded-full border border-paper/25 bg-paper/10 px-3 py-1 text-[9.5px] font-bold uppercase leading-tight tracking-wide text-gold-soft">
+            <h1 className="mt-2 text-base font-extrabold uppercase tracking-wide text-paper sm:mt-3 sm:text-lg">ASRAMA HAJI JAKARTA</h1>
+            <p className="text-[11px] font-medium text-gold-soft sm:text-xs">SIM - Sistem Informasi Manajemen</p>
+            <span className="login-badge mt-2 inline-block rounded-full border border-paper/25 bg-paper/10 px-3 py-1 text-[9.5px] font-bold uppercase leading-tight tracking-wide text-gold-soft sm:mt-3">
               KEMENTERIAN HAJI DAN UMRAH REPUBLIK INDONESIA
             </span>
           </header>
-          <div className="px-6 pb-5 pt-5">
-            <h2 className="text-base font-bold">Masuk ke akun petugas</h2>
+          <div className="login-body px-5 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5">
+            <h2 className="text-[15px] font-bold sm:text-base">Masuk ke akun petugas</h2>
             <p className="mt-0.5 text-xs text-ink-muted">
-              Gunakan username / NIP dan kata sandi yang diberikan Administrator.
+              Gunakan nama pengguna / NIP dan kata sandi yang diberikan Administrator.
             </p>
-            <form className="mt-4 space-y-3.5" noValidate onSubmit={(e) => void submit(e)}>
+            <form className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3.5" noValidate onSubmit={(e) => void submit(e)}>
               <div>
                 <label htmlFor="username" className="mb-1.5 block text-xs font-semibold">
-                  Username / NIP Petugas
+                  Nama Pengguna / NIP Petugas
                 </label>
                 <div className="relative">
                   <IdCard className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-500" />
@@ -148,18 +221,18 @@ export function LoginPage() {
                 </div>
               </div>
               <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-ink-line/70 bg-ink-wash p-2.5">
-                <Checkbox
-                  checked={remember}
-                  onCheckedChange={(v) => setRemember(v === true)}
-                  aria-label="Ingat sesi saya"
-                  className="mt-0.5 h-5 w-5 border-brand-700 data-[state=checked]:bg-brand-700 data-[state=checked]:text-paper"
-                />
-                <span className="text-xs leading-snug">
-                  <span className="block font-semibold">Ingat sesi saya</span>
-                  <span className="block text-ink-muted">
-                    Sesi dibatasi maksimal 12 jam — aman untuk komputer bersama/kantor.
+                                  <Checkbox
+                    checked={remember}
+                    onCheckedChange={(v) => setRemember(v === true)}
+                    aria-label="Ingat sesi saya"
+                    className="mt-0.5 h-5 w-5 border-brand-700 data-[state=checked]:bg-brand-700 data-[state=checked]:text-paper"
+                  />
+                  <span className="text-xs leading-snug">
+                    <span className="block font-semibold">Ingat sesi saya</span>
+                    <span className="login-remember-hint block text-ink-muted">
+                      Sesi dibatasi maksimal 12 jam — aman untuk komputer bersama/kantor.
+                    </span>
                   </span>
-                </span>
               </label>
               {error && (
                 <p role="alert" className="rounded-md bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
@@ -170,7 +243,7 @@ export function LoginPage() {
                 type="submit"
                 disabled={busy}
                 aria-busy={busy}
-                className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-linear-to-r from-brand-900 via-brand-700 to-brand-600 text-sm font-bold text-paper shadow-md transition hover:brightness-110 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-linear-to-r from-brand-900 via-brand-700 to-brand-600 text-sm font-bold text-paper shadow-md transition hover:brightness-110 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70 sm:h-12"
               >
                 {busy ? (
                   <>
@@ -183,12 +256,12 @@ export function LoginPage() {
                 )}
               </button>
             </form>
-            <div className="my-4 flex items-center gap-3 text-[11px] text-ink-muted">
+            <div className="my-3 flex items-center gap-3 text-[11px] text-ink-muted sm:my-4">
               <span className="h-px flex-1 bg-ink-line/70" />
               Layanan akun
               <span className="h-px flex-1 bg-ink-line/70" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setDialog("REGISTER")}
@@ -201,25 +274,38 @@ export function LoginPage() {
                 onClick={() => setDialog("RESET")}
                 className="flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-gold/50 bg-gold-soft/25 px-2 text-xs font-semibold text-brand-700 transition hover:bg-gold-soft/50"
               >
-                <KeyRound className="h-4 w-4" /> Lupa Password?
+                <KeyRound className="h-4 w-4" /> Lupa kata sandi?
               </button>
             </div>
-            <p className="mt-3 flex gap-2 rounded-lg bg-ink-wash p-2.5 text-[11px] leading-snug text-ink-muted">
+            <p className="login-sec-note mt-2 flex gap-2 rounded-lg bg-ink-wash p-2 text-[11px] leading-snug text-ink-muted sm:mt-3 sm:p-2.5">
               <ShieldCheck className="mt-px h-3.5 w-3.5 shrink-0 text-brand-500" />
-              Pendaftaran akun dan permohonan lupa password akan diverifikasi oleh Administrator.
+              Pendaftaran akun dan permohonan lupa kata sandi akan diverifikasi oleh Administrator.
             </p>
-            <Link to="/verifikasi" className="mt-3 block text-center text-xs font-medium text-brand-500 hover:underline">
+            <Link to="/verifikasi" className="mt-2 block text-center text-xs font-medium text-brand-500 hover:underline sm:mt-3">
               Verifikasi keaslian Invoice / Kwitansi
             </Link>
           </div>
-          <footer className="border-t border-ink-line/50 px-6 py-3 text-center text-[11px] leading-relaxed text-ink-muted">
+          <footer className="border-t border-ink-line/50 px-5 py-2 text-center text-[10.5px] leading-snug text-ink-muted sm:px-6 sm:py-3 sm:text-[11px] sm:leading-relaxed">
             Hak Cipta © 2026 Kementerian Haji dan Umrah Republik Indonesia
             <span className="block opacity-80">
-              Helpdesk 0816243154 · Senin–Jumat, 08.00–16.00 WIB · {APP_VERSION}
+              Pusat Bantuan 0816243154 · Senin–Jumat, 08.00–16.00 WIB · {APP_VERSION}
             </span>
           </footer>
         </div>
       </main>
+      <Dialog open={!!rolePick} onOpenChange={(o) => !o && void cancelRolePick()}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Pilih peran</DialogTitle>
+            <DialogDescription>Akun Anda memiliki beberapa peran. Pilih peran yang dipakai sekarang. Peran dapat diganti dari header.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-2">
+            {rolePick?.roles.map((r) => (
+              <Button key={r} variant="outline" className="justify-start" onClick={() => void pickRole(r)}>{roleLabel(r)}</Button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
       <RequestDialog kind={dialog} onClose={() => setDialog(null)} />
     </div>
   );
@@ -261,7 +347,7 @@ function RequestDialog({ kind, onClose }: { kind: "REGISTER" | "RESET" | null; o
     <Dialog open={kind !== null} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{isReg ? "Daftar Akun Petugas" : "Permohonan Lupa Password"}</DialogTitle>
+          <DialogTitle>{isReg ? "Daftar Akun Petugas" : "Permohonan lupa kata sandi"}</DialogTitle>
           <DialogDescription>
             {isReg
               ? "Isi data Anda. Akun dan kata sandi akan dibuatkan Administrator setelah diverifikasi."
@@ -274,8 +360,8 @@ function RequestDialog({ kind, onClose }: { kind: "REGISTER" | "RESET" | null; o
               <Input aria-label="Nama Lengkap" value={f.full_name} maxLength={120} onChange={(e) => set("full_name", e.target.value)} />
             </Field>
           )}
-          <Field label={isReg ? "Username yang diinginkan" : "Username / NIP"} required>
-            <Input aria-label="Username" value={f.username} maxLength={40} autoCapitalize="none" onChange={(e) => set("username", e.target.value)} />
+          <Field label={isReg ? "Nama pengguna yang diinginkan" : "Nama Pengguna / NIP"} required>
+            <Input aria-label="Nama pengguna" value={f.username} maxLength={40} autoCapitalize="none" onChange={(e) => set("username", e.target.value)} />
           </Field>
           {isReg && (
             <Field label="NIP">
