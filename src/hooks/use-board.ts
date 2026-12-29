@@ -31,6 +31,7 @@ export function useBoard() {
     facilities: (facilities.data ?? []) as Row[],
     items: (items.data ?? []) as Row[],
     loading: rooms.isLoading || facilities.isLoading || items.isLoading,
+    error: rooms.isError || facilities.isError || items.isError,
     reload: () => {
       void rooms.refetch();
       void facilities.refetch();

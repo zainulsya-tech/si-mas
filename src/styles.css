@@ -128,23 +128,23 @@
   --sidebar-border: oklch(0.371 0.039 60.5);
   --sidebar-ring: oklch(0.729 0.129 81.1);
   /* brand: deep wood browns + gold, used by the sign-in screen and status colours */
-  --brand-950: oklch(0.25 0.035 57);
-  --brand-900: oklch(0.29 0.045 57);
-  --brand-700: oklch(0.38 0.06 58);
-  --brand-600: oklch(0.43 0.07 58);
-  --brand-500: oklch(0.52 0.085 62);
-  --brand-100: oklch(0.965 0.016 78);
-  --brand-200: oklch(0.885 0.035 75);
-  --gold: oklch(0.755 0.125 85);
-  --gold-soft: oklch(0.875 0.095 90);
-  --paper: oklch(1 0 0);
-  --ink: oklch(0.21 0.03 265);
-  --ink-muted: oklch(0.55 0.03 257);
-  --ink-line: oklch(0.87 0.02 256);
-  --ink-wash: oklch(0.975 0.005 250);
-  --success: oklch(0.55 0.12 155);
-  --warning: oklch(0.7 0.14 75);
-  --info: oklch(0.55 0.11 243);
+  --brand-950: oklch(0.249 0.034 55.7);
+  --brand-900: oklch(0.284 0.043 56.0);
+  --brand-700: oklch(0.380 0.061 59.6);
+  --brand-600: oklch(0.424 0.072 59.3);
+  --brand-500: oklch(0.512 0.090 62.2);
+  --brand-100: oklch(0.930 0.028 76.2);
+  --brand-200: oklch(0.877 0.036 71.4);
+  --gold: oklch(0.749 0.129 84.0);
+  --gold-soft: oklch(0.877 0.098 89.5);
+  --paper: oklch(0.967 0.014 74.4);
+  --ink: oklch(0.245 0.028 56.5);
+  --ink-muted: oklch(0.496 0.023 54.8);
+  --ink-line: oklch(0.877 0.036 71.4);
+  --ink-wash: oklch(0.930 0.028 76.2);
+  --success: oklch(0.616 0.115 160.2);
+  --warning: oklch(0.749 0.129 84.0);
+  --info: oklch(0.532 0.106 246.3);
 }
 
 .dark {
@@ -191,15 +191,49 @@
     border-color: var(--color-border);
   }
 
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  img,
+  svg,
+  video {
+    max-width: 100%;
   }
 }
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+/* Login page: hide the scrollbar; scroll only remains as a fallback on very short screens. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-height: 760px) {
+  .login-badge,
+  .login-remember-hint {
+    display: none;
+  }
+}
+
+@media (max-height: 660px) {
+  .login-sec-note {
+    display: none;
+  }
 }
 
 @media print {
@@ -212,11 +246,84 @@
 }
 
 @media print {
-  @page { size: A4 landscape; margin: 12mm; }
+  @page { size: A4 landscape; margin: 8mm 12mm 12mm; }
   body { background: white; print-color-adjust: exact; }
   .no-print, header, nav { display: none !important; }
   main { padding: 0 !important; }
   .print\:block { display: block !important; }
   table { font-size: 10px; }
   tr { break-inside: avoid; }
+}
+
+/* Cetak dari dialog pratinjau PDF: hanya lembar pratinjau yang tampil. */
+@media print {
+  body.export-printing > *:not(:has([role="dialog"].export-dialog)) {
+    display: none !important;
+  }
+  body.export-printing [data-state="open"]:not([role="dialog"]) {
+    display: none !important;
+  }
+  body.export-printing [role="dialog"].export-dialog {
+    position: static !important;
+    inset: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+    --tw-translate-x: 0 !important;
+    --tw-translate-y: 0 !important;
+    --tw-rotate: 0 !important;
+    --tw-scale-x: 1 !important;
+    --tw-scale-y: 1 !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+  }
+  body.export-printing .export-chrome,
+  body.export-printing .export-dialog button {
+    display: none !important;
+  }
+  body.export-printing .export-sheet-scroll {
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  body.export-printing .export-sheet,
+  body.export-printing .export-sheet * {
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+  body.export-printing .export-sheet {
+    max-width: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #fff !important;
+  }
+  body.export-printing .export-sheet table {
+    width: 100% !important;
+  }
+  body.export-printing .export-sheet thead {
+    display: table-header-group;
+  }
+  body.export-printing .export-col-letters {
+    display: none !important;
+  }
+  body.export-printing .export-preview-only {
+    display: none !important;
+  }
+  body.export-printing .export-section h3 {
+    break-after: avoid;
+  }
+  body.export-printing .export-signatures,
+  body.export-printing .export-totals {
+    break-inside: avoid;
+  }
 }

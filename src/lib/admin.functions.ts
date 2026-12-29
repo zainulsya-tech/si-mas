@@ -5,6 +5,7 @@ import {
   createStaffUser,
   deleteStaffUser,
   ensureSuperAdmin,
+  listUserMeta,
   rolesOf,
   revokeStaffSessions,
   updateStaffUser,
@@ -39,9 +40,20 @@ async function callerLevel(ctx: Caller): Promise<"super" | "admin" | "none"> {
 }
 const isPrivileged = (r: string) => r === "SUPER_ADMIN" || r === "ADMIN";
 
+const userTypeSchema = z.enum(["LOCAL", "AD"]);
+
+export const adminUserMeta = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const sb = context.supabase as unknown as { rpc: (fn: string, args: unknown) => PromiseLike<{ data: unknown }> };
+    const { data } = await sb.rpc("has_permission", { _perm: "users.view" });
+    if (data !== true) return {};
+    return listUserMeta();
+  });
+
 export const adminCreateUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         username: z
@@ -54,7 +66,9 @@ export const adminCreateUser = createServerFn({ method: "POST" })
         nip: optional(40),
         phone: optional(30),
         buildingCode: optional(20),
-        role: roleSchema,
+        roles: z.array(roleSchema).min(1).max(20),
+        userType: userTypeSchema.default("LOCAL"),
+        mustChangePassword: z.boolean().default(false),
         password: z.string().min(8).max(72),
       })
       .parse(d),
@@ -62,14 +76,14 @@ export const adminCreateUser = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<Result> => {
     const level = await callerLevel(context as unknown as Caller);
     if (level === "none") return { ok: false, error: "Anda tidak berhak mengelola pengguna." };
-    if (isPrivileged(data.role) && level !== "super")
+    if (data.roles.some(isPrivileged) && level !== "super")
       return { ok: false, error: "Hanya Super Admin yang bisa membuat akun Admin." };
-    return createStaffUser(data);
+    return createStaffUser({ ...data, roles: [...new Set(data.roles)] });
   });
 
 export const adminUpdateUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
+  .validator((d) =>
     z
       .object({
         userId: z.string().uuid(),
@@ -77,7 +91,9 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
         nip: optional(40),
         phone: optional(30),
         buildingCode: optional(20),
-        role: roleSchema,
+        roles: z.array(roleSchema).min(1).max(20),
+        userType: userTypeSchema.default("LOCAL"),
+        mustChangePassword: z.boolean().default(false),
         active: z.boolean(),
         password: z
           .string()
@@ -93,16 +109,17 @@ export const adminUpdateUser = createServerFn({ method: "POST" })
     if (data.password && data.password.length < 8)
       return { ok: false, error: "Kata sandi minimal 8 karakter." };
     const current = await rolesOf(data.userId);
-    if ((current.some(isPrivileged) || isPrivileged(data.role)) && level !== "super")
+    const nextRoles = [...new Set(data.roles)];
+    if ((current.some(isPrivileged) || nextRoles.some(isPrivileged)) && level !== "super")
       return { ok: false, error: "Hanya Super Admin yang bisa mengubah akun Admin." };
-    if (data.userId === context.userId && (!data.active || data.role !== "SUPER_ADMIN") && level === "super")
+    if (data.userId === context.userId && level === "super" && (!data.active || !nextRoles.includes("SUPER_ADMIN")))
       return { ok: false, error: "Anda tidak bisa menonaktifkan atau menurunkan akun sendiri." };
-    return updateStaffUser(data);
+    return updateStaffUser({ ...data, roles: nextRoles });
   });
 
 export const adminDeleteUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<Result> => {
     const level = await callerLevel(context as unknown as Caller);
     if (level === "none") return { ok: false, error: "Anda tidak berhak mengelola pengguna." };
@@ -115,7 +132,7 @@ export const adminDeleteUser = createServerFn({ method: "POST" })
 
 export const adminRevokeUserSessions = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ userId: z.string().uuid() }).parse(d))
+  .validator((d) => z.object({ userId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<Result> => {
     const level = await callerLevel(context as unknown as Caller);
     if (level === "none") return { ok: false, error: "Anda tidak berhak mengelola sesi." };

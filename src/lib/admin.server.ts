@@ -7,7 +7,9 @@ export type UserInput = {
   nip?: string | undefined;
   phone?: string | undefined;
   buildingCode?: string | undefined;
-  role: RoleKey;
+  roles: RoleKey[];
+  userType?: string | undefined;
+  mustChangePassword?: boolean | undefined;
   password: string;
 };
 
@@ -18,12 +20,16 @@ export async function createStaffUser(input: UserInput): Promise<{ ok: boolean; 
     .select("id")
     .eq("username", username)
     .maybeSingle();
-  if (taken) return { ok: false, error: "Username sudah dipakai." };
+  if (taken) return { ok: false, error: "Nama pengguna sudah dipakai." };
   const { data, error } = await supabaseAdmin.auth.admin.createUser({
     email: usernameToEmail(username),
     password: input.password,
     email_confirm: true,
-    user_metadata: { username },
+    user_metadata: {
+      username,
+      user_type: input.userType ?? "LOCAL",
+      must_change_password: input.mustChangePassword ?? false,
+    },
   });
   if (error || !data.user) {
     console.error("createUser failed", error?.message);
@@ -40,7 +46,7 @@ export async function createStaffUser(input: UserInput): Promise<{ ok: boolean; 
   });
   const { error: rErr } = await supabaseAdmin
     .from("user_roles")
-    .insert({ user_id: id, role: input.role });
+    .insert(input.roles.map((role) => ({ user_id: id, role })));
   if (pErr || rErr) {
     console.error("profile/role insert failed", pErr?.message, rErr?.message);
     await supabaseAdmin.auth.admin.deleteUser(id);
@@ -61,7 +67,7 @@ export async function ensureSuperAdmin(): Promise<{ created: boolean; error?: st
   const res = await createStaffUser({
     username: "superadmin",
     fullName: "ADMINISTRATOR MANAGEMENT",
-    role: "SUPER_ADMIN",
+    roles: ["SUPER_ADMIN"],
     password,
   });
   return res.ok ? { created: true } : { created: false, error: res.error ?? "Gagal." };
@@ -78,7 +84,9 @@ export type UserPatch = {
   nip?: string | undefined;
   phone?: string | undefined;
   buildingCode?: string | undefined;
-  role: RoleKey;
+  roles: RoleKey[];
+  userType?: string | undefined;
+  mustChangePassword?: boolean | undefined;
   active: boolean;
   password?: string | undefined;
 };
@@ -95,12 +103,19 @@ export async function updateStaffUser(p: UserPatch): Promise<{ ok: boolean; erro
     })
     .eq("id", p.userId);
   if (error) return { ok: false, error: "Gagal menyimpan profil." };
-  await supabaseAdmin.from("user_roles").delete().eq("user_id", p.userId).neq("role", p.role);
+  await supabaseAdmin.from("user_roles").delete().eq("user_id", p.userId);
   await supabaseAdmin
     .from("user_roles")
-    .upsert({ user_id: p.userId, role: p.role }, { onConflict: "user_id,role" });
+    .insert(p.roles.map((role) => ({ user_id: p.userId, role })));
+  const { data: currentUser } = await supabaseAdmin.auth.admin.getUserById(p.userId);
+  const meta = {
+    ...((currentUser.user?.user_metadata ?? {}) as Record<string, unknown>),
+    ...(p.userType ? { user_type: p.userType } : {}),
+    ...(p.mustChangePassword !== undefined ? { must_change_password: p.mustChangePassword } : {}),
+  };
   const { error: aErr } = await supabaseAdmin.auth.admin.updateUserById(p.userId, {
     ban_duration: p.active ? "none" : "876000h",
+    user_metadata: meta,
     ...(p.password ? { password: p.password } : {}),
   });
   if (aErr) return { ok: false, error: aErr.message };
@@ -110,6 +125,21 @@ export async function updateStaffUser(p: UserPatch): Promise<{ ok: boolean; erro
 export async function deleteStaffUser(userId: string): Promise<{ ok: boolean; error?: string }> {
   const { error } = await supabaseAdmin.auth.admin.deleteUser(userId);
   return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+/** Local/AD account type and must-change-password flag live in auth user metadata. */
+export async function listUserMeta(): Promise<Record<string, { userType: string; mustChangePassword: boolean }>> {
+  const out: Record<string, { userType: string; mustChangePassword: boolean }> = {};
+  for (let page = 1; page <= 20; page++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 1000 });
+    if (error) break;
+    for (const u of data.users) {
+      const m = (u.user_metadata ?? {}) as Record<string, unknown>;
+      out[u.id] = { userType: String(m["user_type"] ?? "LOCAL"), mustChangePassword: m["must_change_password"] === true };
+    }
+    if (data.users.length < 1000) break;
+  }
+  return out;
 }
 
 export async function revokeStaffSessions(userId: string): Promise<{ ok: boolean; error?: string }> {

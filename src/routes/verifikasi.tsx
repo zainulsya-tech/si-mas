@@ -4,7 +4,6 @@ import { BadgeCheck, CircleX, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import logo from "@/assets/logo.png.asset.json";
 import { fmtDate, RES_STATUS, rupiah } from "@/lib/sim";
 
 type Doc = {
@@ -51,20 +50,20 @@ function VerifyPage() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-brand-950 p-3">
+    <div className="flex min-h-dvh items-center justify-center bg-brand-950 p-2 sm:p-3">
       <main className="w-full max-w-md overflow-hidden rounded-2xl border border-gold/40 bg-paper text-ink shadow-xl">
-        <header className="flex items-center gap-3 border-b-2 border-gold bg-linear-to-b from-brand-900 to-brand-600 px-5 py-4">
-          <img src={logo.url} alt="" width={44} height={44} className="h-11 w-11 object-contain" />
-          <div>
-            <h1 className="text-base font-extrabold text-paper">Verifikasi Invoice / Kwitansi</h1>
+        <header className="flex items-center gap-3 border-b-2 border-gold bg-linear-to-b from-brand-900 to-brand-600 px-4 py-3 sm:px-5 sm:py-4">
+          <img src={"/logo.png"} alt="" width={44} height={44} className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11" />
+          <div className="min-w-0">
+            <h1 className="text-sm font-extrabold text-paper sm:text-base">Verifikasi Invoice / Kwitansi</h1>
             <p className="text-xs text-gold-soft">ASRAMA HAJI JAKARTA</p>
           </div>
         </header>
-        <div className="space-y-4 p-5">
+        <div className="space-y-4 p-4 sm:p-5">
           <form className="flex gap-2" onSubmit={(e) => void check(e)}>
             <Input
               aria-label="Nomor invoice atau kwitansi"
-              className="border-ink-line bg-ink-wash text-ink"
+              className="min-w-0 border-ink-line bg-ink-wash text-ink"
               placeholder="mis. RSV-2612-0001 atau KWT-2612-0001"
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -84,7 +83,7 @@ function VerifyPage() {
               <p className="flex items-center gap-2 font-semibold text-success">
                 <BadgeCheck className="h-4 w-4" /> Dokumen asli — tercatat di sistem
               </p>
-              <dl className="mt-2 grid grid-cols-[110px_1fr] gap-y-1 text-xs">
+              <dl className="mt-2 grid grid-cols-[88px_1fr] gap-y-1 text-xs sm:grid-cols-[110px_1fr]">
                 <dt className="text-ink-muted">Jenis</dt>
                 <dd className="font-medium">{d.doc_kind === "INVOICE" ? "Invoice Reservasi" : "Kwitansi Pembayaran"}</dd>
                 <dt className="text-ink-muted">Nomor</dt>

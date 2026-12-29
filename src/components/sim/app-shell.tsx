@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import { Bell, ChevronDown, LogOut, Menu, MessageSquare, Moon, Send, Sun, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -14,12 +15,14 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
-import logo from "@/assets/logo.png.asset.json";
-import { useMe, type Me } from "@/hooks/use-me";
+import { activeRoleKey, useMe, type Me } from "@/hooks/use-me";
+import { setActiveRole } from "@/lib/role.functions";
+import { useTaskCounts } from "@/hooks/use-task-counts";
 import { audit, db, type Row } from "@/lib/db";
-import { fmtDateTime, todayWIB } from "@/lib/sim";
+import { fmtDateTime, roleLabel, type RoleKey } from "@/lib/sim";
 import { cn } from "@/lib/utils";
-import { CRUMBS, NAV, type NavItem, type NavLeaf, type To } from "./nav";
+import { CRUMBS, NAV, isNavActive, isPathActive, type NavItem, type NavLeaf, type To } from "./nav";
+import { ExportPreviewProvider } from "./export-preview";
 
 const SESSION_MAX_MS = 12 * 60 * 60 * 1000;
 
@@ -42,6 +45,7 @@ function visibleNav(me: Me): NavItem[] {
 export function AppShell({ children }: { children: ReactNode }) {
   const { data: me } = useMe();
   const qc = useQueryClient();
+  const saveActiveRole = useServerFn(setActiveRole);
   const navigate = useNavigate();
   const path = useLocation({ select: (l) => l.pathname });
   const [dark, setDark] = useState(false);
@@ -97,49 +101,113 @@ export function AppShell({ children }: { children: ReactNode }) {
     return () => { clearInterval(t); window.removeEventListener("focus", check); };
   }, []);
 
+  const chatReadKey = me ? `sim.chatRead.${me.id}` : "";
+  useEffect(() => {
+    if (me && chatReadKey && !localStorage.getItem(chatReadKey)) localStorage.setItem(chatReadKey, new Date().toISOString());
+  }, [me, chatReadKey]);
+  const markChatRead = () => {
+    if (chatReadKey) localStorage.setItem(chatReadKey, new Date().toISOString());
+    void qc.invalidateQueries({ queryKey: ["chat", "unread"] });
+  };
+  const openChat = () => { setChat(true); markChatRead(); };
+  const unreadQ = useQuery({
+    queryKey: ["chat", "unread", me?.id],
+    enabled: !!me?.can("chat.use") && !chat,
+    refetchInterval: 15000,
+    queryFn: async () => {
+      const since = chatReadKey ? localStorage.getItem(chatReadKey) : null;
+      const { count, error } = await db("chat_messages")
+        .select("id", { count: "exact", head: true })
+        .gt("created_at", since ?? new Date().toISOString())
+        .neq("user_id", me?.id ?? "");
+      return error ? 0 : (count ?? 0);
+    },
+  });
+  const unread = unreadQ.data ?? 0;
   const nav = useMemo(() => (me ? visibleNav(me) : []), [me]);
   const crumb = CRUMBS.find(([p]) => path === p || path.startsWith(p + "/"))?.[1] ?? "";
-  const active = (n: NavItem) => (n.to ? path === n.to || path.startsWith(n.to + "/") : (n.items ?? []).some((i) => path.startsWith(i.to)));
+  // Officers with a forced password change must set a new password first.
+  useEffect(() => {
+    if (me?.mustChangePassword && path !== "/profil") void navigate({ to: "/profil", replace: true });
+  }, [me, path, navigate]);
+  const switchRole = async (r: RoleKey) => {
+    if (!me || r === me.role) return;
+    let saved: { ok: boolean; error?: string };
+    try {
+      saved = await saveActiveRole({ data: { role: r } });
+    } catch {
+      saved = { ok: false, error: "Peran aktif gagal disimpan. Coba lagi." };
+    }
+    if (!saved.ok) {
+      toast.error(saved.error ?? "Peran aktif gagal disimpan.");
+      return;
+    }
+    localStorage.setItem(activeRoleKey(me.id), r);
+    setMobile(false);
+    await qc.invalidateQueries();
+    toast.success(`Peran aktif: ${roleLabel(r)}`);
+    await navigate({ to: "/dasbor" });
+  };
+  const active = (n: NavItem) => isNavActive(n, path);
   const itemCls =
-    "flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm font-medium text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground";
+    "flex h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-sm font-medium text-foreground/80 transition-colors hover:bg-accent hover:text-accent-foreground";
   const activeCls = "bg-accent text-accent-foreground shadow-[inset_0_-2px_0_var(--sidebar-primary)]";
 
   return (
+    <ExportPreviewProvider>
     <div className="flex min-h-dvh flex-col bg-background">
-      <header className="no-print flex h-14 shrink-0 items-center gap-3 bg-sidebar px-3 text-sidebar-foreground sm:px-4">
-        <Button variant="ghost" size="icon" className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground lg:hidden" aria-label="Buka menu" onClick={() => setMobile(true)}>
+      <header className="no-print flex h-14 shrink-0 items-center gap-1.5 bg-sidebar px-2 text-sidebar-foreground sm:gap-3 sm:px-4">
+        <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground sm:h-9 sm:w-9 lg:hidden" aria-label="Buka menu" onClick={() => setMobile(true)}>
           <Menu />
         </Button>
-        <div className="flex min-w-0 items-center gap-2.5">
-          <img src={logo.url} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-md bg-paper/90 object-contain p-0.5" />
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+          <img src={"/logo.png"} alt="" width={36} height={36} className="h-8 w-8 shrink-0 rounded-md bg-paper/90 object-contain p-0.5 sm:h-9 sm:w-9" />
           <div className="min-w-0 leading-tight">
             <p className="truncate text-sm font-bold sm:text-base">Sistem Informasi Akomodasi</p>
             <p className="truncate text-[11px] opacity-75">ASRAMA HAJI JAKARTA</p>
           </div>
         </div>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-0.5 sm:ml-auto sm:gap-1">
           <p className="mr-2 hidden text-xs xl:block">
             Selamat datang, <span className="font-semibold uppercase">{me?.fullName ?? "…"}</span>.{" "}
             <span className="text-sidebar-primary">({me?.roleLabel ?? ""})</span>
           </p>
-          <Notifications me={me ?? null} />
-          <HeaderBtn label="Chat operasional" onClick={() => setChat(true)}>
-            <MessageSquare />
-          </HeaderBtn>
+          {me && me.roles.length > 1 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="hidden h-8 cursor-pointer items-center rounded-md px-2 text-xs font-medium hover:bg-sidebar-accent sm:flex" title="Ganti peran aktif">
+                  Peran: {me.roleLabel}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {me.roles.map((r) => (
+                  <DropdownMenuItem key={r} onSelect={() => void switchRole(r)}>
+                    {roleLabel(r)}{r === me.role ? " (aktif)" : ""}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <Notifications />
+          {me?.can("chat.use") && (
+            <HeaderBtn label={unread > 0 ? `Chat operasional (${unread} belum dibaca)` : "Chat operasional"} onClick={openChat}>
+              <MessageSquare />
+            </HeaderBtn>
+          )}
           <HeaderBtn label="Mode gelap" onClick={toggleDark}>
             {dark ? <Sun /> : <Moon />}
           </HeaderBtn>
-          <Link to="/profil" className="ml-1 hidden h-9 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-sidebar-accent sm:flex">
+          <Link to="/profil" className="ml-1 hidden h-9 items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-sidebar-accent md:flex">
             <UserRound className="h-4 w-4" /> Profil
           </Link>
           <span className="hidden opacity-40 sm:inline">|</span>
-          <button type="button" onClick={() => void signOut()} className="flex h-9 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm font-medium hover:bg-sidebar-accent">
+          <button type="button" onClick={() => void signOut()} className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-1.5 text-sm font-medium hover:bg-sidebar-accent sm:h-9 sm:px-2">
             <LogOut className="h-4 w-4" /> <span className="hidden sm:inline">Keluar</span>
           </button>
         </div>
       </header>
 
-      <nav className="no-print hidden h-12 shrink-0 items-center gap-0.5 overflow-x-auto border-b bg-card px-3 lg:flex" aria-label="Menu utama">
+      <nav className="no-print hidden min-h-12 shrink-0 flex-wrap items-center gap-0.5 border-b bg-card px-3 py-1 lg:flex" aria-label="Menu utama">
         {nav.map((n) =>
           n.to ? (
             <Link key={n.label} to={n.to} className={cn(itemCls, active(n) && activeCls)}>
@@ -173,31 +241,52 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
       </nav>
 
-      <div className="no-print flex h-9 shrink-0 items-center justify-between gap-3 border-b bg-muted/40 px-4 text-xs">
+      <div className="no-print flex h-9 shrink-0 items-center justify-between gap-3 border-b bg-muted/40 px-3 text-xs sm:px-4">
         <span className="truncate font-medium text-foreground/80">{crumb}</span>
         <span className="hidden text-muted-foreground sm:inline">{me?.buildingCode ? `Gedung ${me.buildingCode}` : "Semua gedung"} · WIB</span>
       </div>
 
       <main className="flex-1">
-        <div className="mx-auto w-full max-w-[1680px] px-3 py-4 sm:px-4">{children}</div>
+        <div className="mx-auto w-full max-w-[1680px] px-2.5 py-3 sm:px-4 sm:py-4">{children}</div>
       </main>
 
       <Sheet open={mobile} onOpenChange={setMobile}>
-        <SheetContent side="left" className="w-72 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground">
-          <SheetHeader className="p-4">
+        <SheetContent side="left" className="flex w-72 max-w-[85vw] flex-col border-sidebar-border bg-sidebar p-0 text-sidebar-foreground">
+          <SheetHeader className="shrink-0 p-4">
             <SheetTitle className="text-sidebar-foreground">Menu utama</SheetTitle>
             <SheetDescription className="text-sidebar-foreground/70">ASRAMA HAJI JAKARTA</SheetDescription>
+            {me && me.roles.length > 1 && (
+              <div className="mt-2">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/55">Peran aktif</p>
+                <div className="grid gap-1">
+                  {me.roles.map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => void switchRole(r)}
+                      className={cn(
+                        "flex min-h-10 cursor-pointer items-center justify-between rounded-md px-2 text-sm font-medium text-sidebar-foreground/85 hover:bg-sidebar-accent",
+                        r === me.role && "bg-sidebar-accent text-sidebar-accent-foreground",
+                      )}
+                    >
+                      {roleLabel(r)}
+                      {r === me.role && <span className="text-[11px] font-normal opacity-75">aktif</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </SheetHeader>
-          <div className="space-y-3 overflow-y-auto px-3 pb-6">
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 pb-6">
             {nav.map((n) => (
               <div key={n.label}>
                 {n.to ? (
-                  <MobileLink to={n.to} leaf={{ to: n.to, label: n.label, icon: n.icon }} path={path} close={() => setMobile(false)} />
+                  <MobileLink to={n.to} leaf={{ to: n.to, label: n.label, icon: n.icon }} active={isNavActive(n, path)} close={() => setMobile(false)} />
                 ) : (
                   <>
                     <p className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/55">{n.label}</p>
                     {(n.items ?? []).map((i) => (
-                      <MobileLink key={i.to} to={i.to} leaf={i} path={path} close={() => setMobile(false)} />
+                      <MobileLink key={i.to} to={i.to} leaf={i} active={isPathActive(i.to, path)} close={() => setMobile(false)} />
                     ))}
                   </>
                 )}
@@ -207,19 +296,37 @@ export function AppShell({ children }: { children: ReactNode }) {
         </SheetContent>
       </Sheet>
 
-      <ChatSheet open={chat} onOpenChange={setChat} me={me ?? null} />
+      {me?.can("chat.use") && !chat && (
+        <button
+          type="button"
+          onClick={openChat}
+          aria-label={unread > 0 ? `Buka chat operasional, ${unread} pesan belum dibaca` : "Buka chat operasional"}
+          title="Chat operasional"
+          className="no-print fixed bottom-5 right-5 z-40 flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-2 ring-background transition-transform hover:scale-105"
+        >
+          <MessageSquare className="h-5 w-5" />
+          {unread > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-destructive-foreground">
+              {unread > 99 ? "99+" : unread}
+            </span>
+          )}
+        </button>
+      )}
+      <ChatSheet open={chat} onOpenChange={(o) => { setChat(o); if (!o) markChatRead(); }} me={me ?? null} />
     </div>
+    </ExportPreviewProvider>
   );
 }
 
-function MobileLink(p: { to: To; leaf: NavLeaf; path: string; close: () => void }) {
+function MobileLink(p: { to: To; leaf: NavLeaf; active: boolean; close: () => void }) {
   return (
     <Link
       to={p.to}
       onClick={p.close}
+      aria-current={p.active ? "page" : undefined}
       className={cn(
         "flex min-h-11 items-center gap-2.5 rounded-md px-2 text-sm font-medium text-sidebar-foreground/85 hover:bg-sidebar-accent",
-        p.path === p.to && "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_3px_0_0_var(--sidebar-primary)]",
+        p.active && "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_3px_0_0_var(--sidebar-primary)]",
       )}
     >
       <p.leaf.icon className="h-4 w-4 shrink-0" />
@@ -230,44 +337,29 @@ function MobileLink(p: { to: To; leaf: NavLeaf; path: string; close: () => void 
 
 function HeaderBtn(p: { label: string; onClick?: () => void; children: ReactNode }) {
   return (
-    <Button variant="ghost" size="icon" aria-label={p.label} title={p.label} onClick={p.onClick} className="relative text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+    <Button variant="ghost" size="icon" aria-label={p.label} title={p.label} onClick={p.onClick} className="relative h-8 w-8 shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground sm:h-9 sm:w-9">
       {p.children}
     </Button>
   );
 }
 
-function Notifications({ me }: { me: Me | null }) {
-  const q = useQuery({
-    queryKey: ["notifications", me?.isAdmin ?? false],
-    enabled: !!me,
-    refetchInterval: 60_000,
-    queryFn: async () => {
-      const today = todayWIB();
-      const head = { count: "exact", head: true } as const;
-      const [dirty, qc, maint, clr, arrive, req] = await Promise.all([
-        db("rooms").select("*", head).eq("status", "DIRTY"),
-        db("rooms").select("*", head).eq("status", "WAITING_QC"),
-        db("maintenance_tickets").select("*", head).in("status", ["PENDING", "IN_PROGRESS"]),
-        db("clearances").select("*", head).eq("status", "MENUNGGU_CEK"),
-        db("reservation_items").select("reservation_id, reservations!inner(status)").eq("start_date", today).eq("reservations.status", "BOOKING"),
-        me?.isAdmin ? db("account_requests").select("*", head).eq("status", "PENDING") : Promise.resolve({ count: 0 }),
-      ]);
-      const arrivals = new Set(((arrive.data ?? []) as Row[]).map((r) => r["reservation_id"])).size;
-      const list: { text: string; to: To }[] = [];
-      if (arrivals) list.push({ text: `${arrivals} reservasi dijadwalkan tiba hari ini`, to: "/reservasi/daftar" });
-      if (dirty.count) list.push({ text: `${dirty.count} kamar menunggu dibersihkan`, to: "/pemeliharaan/kebersihan" });
-      if (qc.count) list.push({ text: `${qc.count} kamar menunggu pemeriksaan QC`, to: "/pemeliharaan/qc" });
-      if (maint.count) list.push({ text: `${maint.count} laporan pemeliharaan belum selesai`, to: "/pemeliharaan/daftar" });
-      if (clr.count) list.push({ text: `${clr.count} unit menunggu clearance check-out`, to: "/pemeliharaan/clearance" });
-      if (req.count) list.push({ text: `${req.count} permohonan akun menunggu verifikasi`, to: "/admin/pengguna" });
-      return list;
-    },
-  });
-  const list = q.data ?? [];
+function Notifications() {
+  const q = useTaskCounts();
+  const c = q.data;
+  const list: { text: string; to: To }[] = [];
+  if (c) {
+    const maint = c.maint + c.maintQc;
+    if (c.arrivals) list.push({ text: `${c.arrivals} reservasi dijadwalkan tiba hari ini`, to: "/reservasi" });
+    if (c.dirty) list.push({ text: `${c.dirty} kamar menunggu dibersihkan`, to: "/operasional/kebersihan" });
+    if (c.waitQc) list.push({ text: `${c.waitQc} kamar menunggu pemeriksaan QC`, to: "/operasional/qc" });
+    if (maint) list.push({ text: `${maint} laporan pemeliharaan belum selesai`, to: "/operasional/pemeliharaan" });
+    if (c.clr) list.push({ text: `${c.clr} unit menunggu pemeriksaan check-out`, to: "/operasional/clearance" });
+    if (c.req) list.push({ text: `${c.req} permohonan akun menunggu verifikasi`, to: "/admin/pengguna" });
+  }
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Pemberitahuan" title="Pemberitahuan" className="relative text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+        <Button variant="ghost" size="icon" aria-label="Pemberitahuan" title="Pemberitahuan" className="relative h-8 w-8 shrink-0 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground sm:h-9 sm:w-9">
           <Bell />
           {list.length > 0 && (
             <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
@@ -276,7 +368,7 @@ function Notifications({ me }: { me: Me | null }) {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-80 max-w-[calc(100vw-1.5rem)] p-0">
         <p className="border-b px-3 py-2 text-sm font-semibold">Pemberitahuan</p>
         {list.length === 0 ? (
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">Tidak ada pemberitahuan.</p>
@@ -299,9 +391,10 @@ function Notifications({ me }: { me: Me | null }) {
 function ChatSheet({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o: boolean) => void; me: Me | null }) {
   const qc = useQueryClient();
   const [text, setText] = useState("");
+  const canChat = !!me?.can("chat.use");
   const q = useQuery({
     queryKey: ["chat"],
-    enabled: open,
+    enabled: open && canChat,
     refetchInterval: open ? 8000 : false,
     queryFn: async () => {
       const { data } = await db("chat_messages").select("*").order("created_at", { ascending: false }).limit(100);
@@ -310,7 +403,7 @@ function ChatSheet({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o
   });
   const send = async () => {
     const body = text.trim();
-    if (!body || !me) return;
+    if (!body || !me || !me.can("chat.use")) return;
     setText("");
     const { error } = await db("chat_messages").insert({ user_id: me.id, sender_name: me.fullName, body: body.slice(0, 1000) });
     if (error) toast.error("Pesan gagal dikirim.");
@@ -324,7 +417,8 @@ function ChatSheet({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o
           <SheetDescription>Pesan internal antar petugas.</SheetDescription>
         </SheetHeader>
         <div className="flex-1 space-y-2 overflow-y-auto p-4">
-          {(q.data ?? []).length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Belum ada pesan.</p>}
+          {!canChat && <p className="py-10 text-center text-sm text-muted-foreground">Anda tidak memiliki izin untuk menggunakan chat operasional.</p>}
+          {canChat && (q.data ?? []).length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Belum ada pesan.</p>}
           {(q.data ?? []).map((m) => {
             const mine = m["user_id"] === me?.id;
             return (
@@ -336,6 +430,7 @@ function ChatSheet({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o
             );
           })}
         </div>
+        {canChat && (
         <form
           className="flex gap-2 border-t p-3"
           onSubmit={(e) => {
@@ -348,6 +443,7 @@ function ChatSheet({ open, onOpenChange, me }: { open: boolean; onOpenChange: (o
             <Send />
           </Button>
         </form>
+        )}
       </SheetContent>
     </Sheet>
   );

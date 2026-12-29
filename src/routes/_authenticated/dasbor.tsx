@@ -2,7 +2,25 @@ import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BedDouble, Building2, CalendarDays, Plus, Presentation, RefreshCw, Trash2, Users } from "lucide-react";
+import {
+  ArrowRight,
+  BedDouble,
+  Building2,
+  CalendarDays,
+  CalendarCheck,
+  ClipboardCheck,
+  DoorOpen,
+  LogOut,
+  Plus,
+  Presentation,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  UserPlus,
+  Users,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,9 +29,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBoard } from "@/hooks/use-board";
 import { useMe } from "@/hooks/use-me";
 import { db, type Row } from "@/lib/db";
-import { fmtDate, num, occupiesOn, pageHead, RES_STATUS, ROOM_STATUS, rupiah } from "@/lib/sim";
+import { FACILITY_STATUS, addDays, fmtDate, num, occupiesOn, pageHead, ROOM_STATUS, rupiah } from "@/lib/sim";
 import { cn } from "@/lib/utils";
 import { DataTable, Panel, StatusBadge } from "@/components/sim/kit";
+import type { To } from "@/components/sim/nav";
+import { useTaskCounts } from "@/hooks/use-task-counts";
 
 export const Route = createFileRoute("/_authenticated/dasbor")({
   head: () => pageHead("Dasbor", "Ringkasan hunian kamar, aula, ruang rapat, dan manasik hari ini."),
@@ -80,25 +100,13 @@ function Dashboard() {
       value: Number((monthly.data ?? []).find((m) => m.month === i + 1 && m.series === key)?.value ?? 0),
     }));
 
-  const roomGrid = (
-    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6 xl:grid-cols-8">
-      {b.rooms.map((r) => {
-        const occ = todayItems.find((i) => i["room_id"] === r["id"]);
-        return (
-          <div key={r["id"]} className={cn("rounded-lg border p-2 text-xs", occ ? "border-info/40 bg-info/10" : r["status"] === "READY" ? "bg-success/10" : "bg-warning/15")}>
-            <p className="font-mono font-semibold">{r["code"]}</p>
-            <p className="truncate text-muted-foreground">{occ ? occ["reservations"]["guest_name"] : ROOM_STATUS[r["status"]]}</p>
-          </div>
-        );
-      })}
-    </div>
-  );
   const facList = (kinds: string[]) => (
     <DataTable
       rows={b.facilities.filter((f) => kinds.includes(f["kind"]))}
       cols={[
         { key: "code", header: "Kode", render: (f) => <span className="font-mono font-semibold">{f["code"]}</span> },
         { key: "name", header: "Nama" },
+        { key: "status", header: "Status", render: (f) => <StatusBadge value={String(f["status"] ?? "READY")} labels={FACILITY_STATUS} /> },
         { key: "g", header: "Gedung", render: (f) => f["buildings"]?.["name"] ?? "-" },
         { key: "capacity", header: "Kap.", render: (f) => num(f["capacity"]) },
         {
@@ -114,7 +122,7 @@ function Dashboard() {
   );
 
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0">
         <Tabs defaultValue="papan">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -123,10 +131,10 @@ function Dashboard() {
               <TabsTrigger value="tabel">Tabel</TabsTrigger>
               <TabsTrigger value="ops">Operasional</TabsTrigger>
             </TabsList>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {me?.can("reservation.create") && (
                 <Button asChild>
-                  <Link to="/reservasi/buat">
+                  <Link to="/reservasi/baru">
                     <Plus /> Reservasi baru
                   </Link>
                 </Button>
@@ -158,19 +166,19 @@ function Dashboard() {
                     {(Object.keys(cards) as (keyof typeof cards)[]).map((k) => {
                       const c = cards[k];
                       return (
-                        <div key={k} className={cn("relative overflow-hidden rounded-xl bg-linear-to-br p-4 text-paper shadow-sm", CARD_CLS[k])}>
-                          <c.icon className="absolute -right-2 -top-2 h-20 w-20 opacity-15" />
-                          <p className="text-sm font-medium opacity-90">{c.label}</p>
+                        <div key={k} className={cn("relative overflow-hidden rounded-xl bg-linear-to-br p-3 text-paper shadow-sm sm:p-4", CARD_CLS[k])}>
+                          <c.icon className="absolute -right-2 -top-2 h-16 w-16 opacity-15 sm:h-20 sm:w-20" />
+                          <p className="text-xs font-medium opacity-90 sm:text-sm">{c.label}</p>
                           {k === "MANASIK" ? (
                             <>
-                              <p className="tabular mt-1 text-3xl font-bold">{num(cards.MANASIK.pax)}</p>
+                              <p className="tabular mt-1 text-2xl font-bold sm:text-3xl">{num(cards.MANASIK.pax)}</p>
                               <p className="text-xs opacity-85">
                                 peserta hari ini · {c.used}/{c.total} lapangan
                               </p>
                             </>
                           ) : (
                             <>
-                              <p className="tabular mt-1 text-3xl font-bold">{c.pct.toLocaleString("id-ID")}%</p>
+                              <p className="tabular mt-1 text-2xl font-bold sm:text-3xl">{c.pct.toLocaleString("id-ID")}%</p>
                               <p className="text-xs opacity-85">
                                 {num(c.used)} dari {num(c.total)} terpakai
                               </p>
@@ -184,6 +192,7 @@ function Dashboard() {
                     })}
                   </div>
                 </div>
+                <QuickTasks />
                 <div className="grid gap-3 lg:grid-cols-2">
                   {CHARTS.map(([key, title, color]) => (
                     <div key={key} className="rounded-xl border bg-card p-3">
@@ -209,30 +218,14 @@ function Dashboard() {
                   ))}
                 </div>
               </TabsContent>
-              <TabsContent value="kamar">{roomGrid}</TabsContent>
+              <TabsContent value="kamar"><RoomCalendar rooms={b.rooms} items={b.items} today={b.today} /></TabsContent>
               <TabsContent value="serbaguna">{facList(["SERBAGUNA"])}</TabsContent>
               <TabsContent value="rapat">{facList(["AULA", "RUANG_RAPAT"])}</TabsContent>
               <TabsContent value="manasik">{facList(["MANASIK"])}</TabsContent>
             </Tabs>
           </TabsContent>
 
-          <TabsContent value="tabel">
-            <DataTable
-              rows={b.items}
-              loading={b.loading}
-              onReload={b.reload}
-              empty="Tidak ada pemakaian aktif atau mendatang."
-              cols={[
-                { key: "start_date", header: "Mulai", render: (i) => fmtDate(i["start_date"]) },
-                { key: "end_date", header: "Selesai", render: (i) => fmtDate(i["end_date"]) },
-                { key: "unit_code", header: "Unit", render: (i) => <span className="font-mono font-semibold">{i["unit_code"]}</span> },
-                { key: "g", header: "Pelanggan", render: (i) => i["reservations"]["guest_name"] },
-                { key: "c", header: "No. Reservasi", render: (i) => <span className="font-mono text-xs">{i["reservations"]["code"]}</span> },
-                { key: "total", header: "Total", className: "text-right", render: (i) => rupiah(i["total"]) },
-                { key: "s", header: "Status", render: (i) => <StatusBadge value={i["reservations"]["status"]} labels={RES_STATUS} /> },
-              ]}
-            />
-          </TabsContent>
+          <TabsContent value="tabel"><FacilityMatrix facilities={b.facilities} items={b.items} today={b.today} /></TabsContent>
 
           <TabsContent value="ops">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -338,8 +331,8 @@ function AgendaPanel({ items, today, reload }: { items: Row[]; today: string; re
       <Tabs defaultValue="agenda" onValueChange={() => setText("")}>
         <TabsList className="mb-2 w-full">
           <TabsTrigger value="agenda" className="flex-1">Agenda</TabsTrigger>
-          <TabsTrigger value="news" className="flex-1">What&apos;s New</TabsTrigger>
-          <TabsTrigger value="private" className="flex-1">Private Note</TabsTrigger>
+          <TabsTrigger value="news" className="flex-1">Pengumuman</TabsTrigger>
+          <TabsTrigger value="private" className="flex-1">Catatan Pribadi</TabsTrigger>
         </TabsList>
         <TabsContent value="agenda" className="space-y-3">
           {days.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Tidak ada agenda mendatang.</p>}
@@ -367,4 +360,143 @@ function AgendaPanel({ items, today, reload }: { items: Row[]; today: string; re
   );
 }
 
+type QuickTask = { key: string; label: string; hint: string; count: number; to: To; icon: LucideIcon; perm: string; tone: string };
+
+/** Kartu akses cepat ke pekerjaan yang menunggu hari ini, sesuai hak akses pengguna. */
+function QuickTasks() {
+  const { data: me } = useMe();
+  const q = useTaskCounts();
+  if (!me) return null;
+  const c = q.data;
+  const n = (v: number | undefined) => (q.isLoading ? "…" : num(v ?? 0));
+  const allTasks: QuickTask[] = [
+    { key: "arrive", label: "Tamu tiba hari ini", hint: "Reservasi booking yang mulai hari ini", count: c?.arrivals ?? 0, to: "/reservasi", icon: CalendarCheck, perm: "reservation.checkin", tone: "bg-info/15 text-info" },
+    { key: "depart", label: "Tamu check-out hari ini", hint: "Reservasi check-in yang berakhir hari ini", count: c?.departures ?? 0, to: "/reservasi", icon: LogOut, perm: "reservation.checkout", tone: "bg-warning/20 text-accent-foreground" },
+    { key: "dirty", label: "Kamar perlu dibersihkan", hint: "Belum dibersihkan", count: c?.dirty ?? 0, to: "/operasional/kebersihan", icon: Sparkles, perm: "hk.view", tone: "bg-warning/20 text-accent-foreground" },
+    { key: "qcroom", label: "Kamar menunggu QC", hint: "Sudah dibersihkan, belum lolos QC", count: c?.waitQc ?? 0, to: "/operasional/qc", icon: ClipboardCheck, perm: "qc.inspect", tone: "bg-info/15 text-info" },
+    { key: "maint", label: "Perbaikan terbuka", hint: "Menunggu atau sedang dikerjakan", count: c?.maint ?? 0, to: "/operasional/pemeliharaan", icon: Wrench, perm: "maint.view", tone: "bg-destructive/10 text-destructive" },
+    { key: "maintqc", label: "Perbaikan menunggu QC", hint: "Sudah diperbaiki, belum lolos QC", count: c?.maintQc ?? 0, to: "/operasional/qc", icon: ClipboardCheck, perm: "qc.inspect", tone: "bg-info/15 text-info" },
+    { key: "clr", label: "Pemeriksaan check-out", hint: "Unit menunggu pemeriksaan", count: c?.clr ?? 0, to: "/operasional/clearance", icon: DoorOpen, perm: "clearance.inspect", tone: "bg-warning/20 text-accent-foreground" },
+    { key: "req", label: "Permohonan akun", hint: "Menunggu verifikasi admin", count: c?.req ?? 0, to: "/admin/pengguna", icon: UserPlus, perm: "users.view", tone: "bg-info/15 text-info" },
+  ];
+  const tasks = allTasks.filter((t) => me.can(t.perm));
+  if (tasks.length === 0) return null;
+  const total = tasks.reduce((a, t) => a + t.count, 0);
+  return (
+    <div>
+      <h3 className="mb-2 text-sm font-semibold">
+        Tugas Hari Ini{" "}
+        <span className="font-normal text-muted-foreground">
+          · {total > 0 ? `${num(total)} item menunggu` : "semua beres"}
+        </span>
+      </h3>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {tasks.map((t) => (
+          <Link
+            key={t.key}
+            to={t.to}
+            className={cn(
+              "group flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/50 hover:bg-accent/40",
+              t.count === 0 && "opacity-60",
+            )}
+          >
+            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", t.tone)}>
+              <t.icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="tabular block text-xl font-bold leading-tight">{n(t.count)}</span>
+              <span className="block truncate text-xs font-medium">{t.label}</span>
+              <span className="hidden truncate text-[11px] text-muted-foreground sm:block">{t.hint}</span>
+            </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" />
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 const titleCase = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+
+/** Papan kalender kamar: baris kamar, kolom 10 hari mulai hari ini. */
+function RoomCalendar({ rooms, items, today }: { rooms: Row[]; items: Row[]; today: string }) {
+  const days = Array.from({ length: 10 }, (_, i) => addDays(today, i));
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-success/60" /> Siap Huni</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-info/60" /> Terisi</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-warning/60" /> Menunggu Bersih / QC</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-destructive/50" /> Perbaikan / Ditutup</span>
+      </div>
+      <div className="overflow-auto rounded-xl border bg-card">
+        <table className="w-full min-w-[780px] border-collapse text-xs">
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr>
+              <th className="sticky left-0 z-10 bg-muted/95 px-3 py-2 text-left font-semibold">Kamar</th>
+              {days.map((d) => <th key={d} className="whitespace-nowrap px-2 py-2 text-center font-semibold">{fmtDate(d, { weekday: "short", day: "numeric" })}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {rooms.map((r) => (
+              <tr key={String(r["id"])} className="border-t">
+                <th className="sticky left-0 z-10 whitespace-nowrap bg-card px-3 py-2 text-left font-medium">
+                  <span className="font-mono font-semibold">{String(r["code"])}</span>
+                  <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">{String((r["buildings"] as Row | null)?.["name"] ?? "")} · Lt {String(r["floor"] ?? "-")}</span>
+                </th>
+                {days.map((d) => {
+                  const occ = items.find((i) => i["tab"] === "KAMAR" && i["room_id"] === r["id"] && occupiesOn("KAMAR", d, i["start_date"], i["end_date"]));
+                  const st = String(r["status"] ?? "");
+                  const cls = occ ? "bg-info/20 text-info" : st === "READY" ? "bg-success/15 text-success" : st === "MAINTENANCE" || st === "CLOSED" ? "bg-destructive/15 text-destructive" : "bg-warning/25 text-accent-foreground";
+                  const label = occ ? String(occ["reservations"]["guest_name"]) : (ROOM_STATUS[st] ?? st);
+                  return <td key={d} className="p-1"><div className={cn("truncate rounded px-1.5 py-1 text-center text-[10px] font-medium", cls)} title={occ ? `${occ["reservations"]["guest_name"]} · ${occ["reservations"]["code"]}` : label}>{label}</div></td>;
+                })}
+              </tr>
+            ))}
+            {rooms.length === 0 && <tr><td colSpan={days.length + 1} className="px-3 py-8 text-center text-muted-foreground">Belum ada kamar.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Tabel operasional fasilitas: baris fasilitas, kolom 10 hari, status Tersedia / Terisi. */
+function FacilityMatrix({ facilities, items, today }: { facilities: Row[]; items: Row[]; today: string }) {
+  const days = Array.from({ length: 10 }, (_, i) => addDays(today, i));
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-success/50" /> Tersedia</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-warning/60" /> Terisi</span>
+        <span>Menampilkan 10 hari mulai {fmtDate(today, { day: "numeric", month: "long", year: "numeric" })}</span>
+      </div>
+      <div className="overflow-auto rounded-xl border bg-card">
+        <table className="w-full min-w-[780px] border-collapse text-xs">
+          <thead className="bg-muted/60 text-muted-foreground">
+            <tr>
+              <th className="sticky left-0 z-10 bg-muted/95 px-3 py-2 text-left font-semibold">Fasilitas</th>
+              {days.map((d) => <th key={d} className="whitespace-nowrap px-2 py-2 text-center font-semibold">{fmtDate(d, { day: "numeric", month: "short" })}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {facilities.map((f) => (
+              <tr key={String(f["id"])} className="border-t">
+                <th className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-medium">
+                  <span className="block">{String(f["name"])}</span>
+                  <span className="block text-[11px] font-normal text-muted-foreground">{String(f["code"])} · {String((f["buildings"] as Row | null)?.["name"] ?? "-")} · {num(Number(f["capacity"] ?? 0))} org</span>
+                  <span className="mt-1 block"><StatusBadge value={String(f["status"] ?? "READY")} labels={FACILITY_STATUS} /></span>
+                </th>
+                {days.map((d) => {
+                  const occ = items.find((i) => i["facility_id"] === f["id"] && occupiesOn(String(i["tab"]), d, i["start_date"], i["end_date"]));
+                  return <td key={d} className="p-1"><div className={cn("rounded px-1.5 py-1 text-center text-[10px] font-medium", occ ? "bg-warning/30 text-accent-foreground" : "bg-success/15 text-success")} title={occ ? `${occ["reservations"]["guest_name"]} · ${occ["reservations"]["code"]}` : "Tersedia"}>{occ ? "Terisi" : "Tersedia"}</div></td>;
+                })}
+              </tr>
+            ))}
+            {facilities.length === 0 && <tr><td colSpan={days.length + 1} className="px-3 py-8 text-center text-muted-foreground">Belum ada fasilitas.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
