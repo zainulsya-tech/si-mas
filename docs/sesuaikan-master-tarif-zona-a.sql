@@ -6,6 +6,11 @@
 
 begin;
 
+-- Penjaga status fasilitas dan penjaga kolom kamar dimatikan sementara agar perubahan data master lolos.
+-- Penjaga dinyalakan lagi di akhir skrip.
+alter table public.facilities disable trigger guard_facility_status;
+alter table public.rooms disable trigger guard_room_fields;
+
 -- 1. Nama gedung.
 update public.buildings b
    set name = v.name
@@ -254,5 +259,8 @@ insert into public.room_rates (code, room_type, bed_type, category, rate, unit) 
   ('TK-09', 'Ekonomi', '2 Single Bed', 'UMUM', 55000, 'org'),
   ('TK-10', 'Ekonomi', '3 Single Bed', 'UMUM', 55000, 'org'),
   ('TK-11', 'Ekonomi', '8 Single Bed', 'UMUM', 55000, 'org');
+
+alter table public.facilities enable trigger guard_facility_status;
+alter table public.rooms enable trigger guard_room_fields;
 
 commit;
