@@ -13,6 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
 import { CATEGORY, FACILITY_STATUS, PAY_METHOD, RES_STATUS, RES_TABS, ROOM_STATUS, addDays, diffDays, fmtDate, fmtDateLong, fmtDateTimeWIB, grandTotal, invoiceNo, num, occupiesOn, officialDocNo, opts, overlaps, rupiah, terbilang, todayWIB, unitBlocked, unitsFor, type ResTab } from "@/lib/sim";
 import { usePeriodPrices, useRefLists } from "@/hooks/use-refs";
+import { facilityRateOf, isMeetingKind, manasikLabel, MANASIK_CATEGORIES, type ManasikCategory } from "@/lib/facility-rates";
 import { reservationUpdate } from "@/lib/extras.functions";
 import { cn } from "@/lib/utils";
 import { useMe } from "@/hooks/use-me";
@@ -206,9 +207,14 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
   const [unitId, setUnitId] = useState("");
   const [picks, setPicks] = useState<string[]>([]);
   const [transit, setTransit] = useState(false);
+  const [duration, setDuration] = useState<"8" | "12">("8");
+  const [manasikCat, setManasikCat] = useState<ManasikCategory>("DEWASA");
   const { priceFor } = usePeriodPrices();
+  const { facility_rates } = useRefLists();
   if (item?.key !== draft?.key || item?.tab !== draft?.tab) {
     setDraft(item); setUnitId(item?.room_id ?? item?.facility_id ?? ""); setPicks([]); setTransit(false);
+    setDuration(String(item?.service_name ?? "").includes("· 12 jam") ? "12" : "8");
+    setManasikCat(String(item?.service_name ?? "").includes("· Anak/Pelajar") ? "ANAK" : "DEWASA");
   }
   if (!item || !draft) return <Dialog open={false} onOpenChange={onClose} />;
   const source = item.tab === "KAMAR" ? rooms : facilities.filter((f) => f.kind === item.tab);
@@ -216,8 +222,43 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
   const validDates = !!draft.start_date && !!draft.end_date && draft.end_date >= draft.start_date;
   const isAvailable = unit && validDates ? available(unit, draft.start_date, draft.end_date, item.key) : false;
   const isRoom = item.tab === "KAMAR";
+  const tabKey = item.tab;
+  const meeting = isMeetingKind(tabKey);
+  const manasik = tabKey === "MANASIK";
   const bulk = !item.key;
-  const priceOf = (u: Row) => priceFor(String(u.code), Number(u.rate), draft.start_date) * (isRoom && u.rate_unit === "org" ? Number(u.capacity) : item.tab === "MANASIK" ? pax : 1);
+  const baseOf = (u: Row, dur: "8" | "12" = duration, cat: ManasikCategory = manasikCat) => {
+    const x = facilityRateOf(facility_rates, String(u.code));
+    if (meeting) return (dur === "12" ? x.rate_12 : x.rate_8) ?? Number(u.rate ?? 0);
+    if (manasik) return (cat === "ANAK" ? x.rate_child : x.rate_adult) ?? Number(u.rate ?? 0);
+    return Number(u.rate ?? 0);
+  };
+  const labelOf = (u: Row, dur: "8" | "12" = duration, cat: ManasikCategory = manasikCat) => {
+    if (isRoom) return `${u.room_type} · ${u.bed_type}`;
+    if (meeting) return `${u.name} · ${dur} jam`;
+    if (manasik) return `${u.name} · ${manasikLabel(cat)}`;
+    return String(u.name ?? "");
+  };
+  const priceOf = (u: Row, dur: "8" | "12" = duration, cat: ManasikCategory = manasikCat) =>
+    priceFor(String(u.code), baseOf(u, dur, cat), draft.start_date) * (isRoom && u.rate_unit === "org" ? Number(u.capacity) : manasik ? pax : 1);
+  const applyUnit = (u: Row, dur: "8" | "12" = duration, cat: ManasikCategory = manasikCat) => {
+    const price = priceOf(u, dur, cat);
+    setDraft((p) => p ? { ...p, service_code: u.code, service_name: labelOf(u, dur, cat), price, total: price * unitsFor(tabKey, p.start_date, p.end_date), building_code: u.buildings?.code ?? "", unit_code: u.code, ...(isRoom ? { room_id: u.id } : { facility_id: u.id }) } : p);
+  };
+  const choose = (id: string, dur: "8" | "12" = duration, cat: ManasikCategory = manasikCat) => {
+    setUnitId(id);
+    const u = source.find((x) => x.id === id);
+    if (u) applyUnit(u, dur, cat);
+  };
+  const onDuration = (v: string) => {
+    const d: "8" | "12" = v === "12" ? "12" : "8";
+    setDuration(d);
+    if (unitId) choose(unitId, d, manasikCat);
+  };
+  const onManasikCat = (v: string) => {
+    const c: ManasikCategory = v === "ANAK" ? "ANAK" : "DEWASA";
+    setManasikCat(c);
+    if (unitId) choose(unitId, duration, c);
+  };
   const togglePick = (id: string) => setPicks((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   if (bulk) {
     const useTransit = isRoom && transit;
@@ -232,7 +273,7 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
         const price = priceOf(u);
         return {
           key: crypto.randomUUID(), tab: item.tab as ResTab, start_date: draft.start_date, end_date: end, nights: n,
-          service_code: u.code, service_name: isRoom ? `${u.room_type} · ${u.bed_type}` : u.name,
+          service_code: u.code, service_name: labelOf(u),
           price, total: price * n, building_code: u.buildings?.code ?? "", unit_code: u.code, transit: isRoom ? transit : false,
           ...(isRoom ? { room_id: u.id } : { facility_id: u.id }),
         };
@@ -246,6 +287,12 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
         <Field label={isRoom ? "Check Out" : "Selesai"} required><Input aria-label={isRoom ? "Check Out" : "Selesai"} type="date" min={draft.start_date} value={end} onChange={(e) => { if (isRoom) setTransit(false); setDraft({ ...draft, end_date: e.target.value < draft.start_date ? draft.start_date : e.target.value }); }} /></Field>
       </div>
       {isRoom && <label className="flex w-fit cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-primary" checked={transit} onChange={(e) => setTransit(e.target.checked)} /> Transit (1 hari)</label>}
+      {(meeting || manasik) && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {meeting && <Field label="Durasi pakai" required><SelectBox label="Durasi pakai" value={duration} onChange={onDuration} options={[{ value: "8", label: "8 jam" }, { value: "12", label: "12 jam" }]} /></Field>}
+          {manasik && <Field label="Kategori peserta" required><SelectBox label="Kategori peserta" value={manasikCat} onChange={onManasikCat} options={MANASIK_CATEGORIES.map((x) => ({ value: x.value, label: x.label }))} /></Field>}
+        </div>
+      )}
       <UnitPicker key={`bulk-${item.tab}`} units={source} tab={item.tab} validDates={validDates} priceOf={priceOf} isFree={freeOf} initialBuilding="ALL" bulk picks={picks} onTogglePick={togglePick} />
       <DialogFooter className="items-center sm:justify-between">
         <p className="mr-auto text-sm text-muted-foreground">{picks.length} dipilih · {n} {isRoom ? "malam" : "hari"}</p>
@@ -255,14 +302,7 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
     </DialogContent></Dialog>;
   }
   const nights = unitsFor(item.tab, draft.start_date, draft.end_date);
-  const unitPrice = unit ? priceFor(String(unit.code), Number(unit.rate), draft.start_date) * (item.tab === "KAMAR" && unit.rate_unit === "org" ? Number(unit.capacity) : item.tab === "MANASIK" ? pax : 1) : 0;
-  const choose = (id: string) => {
-    setUnitId(id);
-    const u = source.find((x) => x.id === id);
-    if (!u) return;
-    const price = priceFor(String(u.code), Number(u.rate), draft.start_date) * (item.tab === "KAMAR" && u.rate_unit === "org" ? Number(u.capacity) : item.tab === "MANASIK" ? pax : 1);
-    setDraft((p) => p ? { ...p, service_code: u.code, service_name: item.tab === "KAMAR" ? `${u.room_type} · ${u.bed_type}` : u.name, price, total: price * unitsFor(item.tab, p.start_date, p.end_date), building_code: u.buildings?.code ?? "", unit_code: u.code, ...(item.tab === "KAMAR" ? { room_id: u.id } : { facility_id: u.id }) } : p);
-  };
+  const unitPrice = unit ? priceOf(unit) : 0;
   const submit = () => {
     if (!unit || !validDates) return toast.error("Pilih unit dan rentang tanggal yang benar.");
     if (!isAvailable) return toast.error(unitBlocked(item.tab, unit.status) ? "Unit sedang perbaikan atau ditutup." : "Unit sudah terpakai pada rentang tersebut.");
@@ -272,6 +312,12 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
   return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>{item.key ? "Ubah" : "Tambah"} Pemakaian</DialogTitle><DialogDescription>Ketersediaan diperiksa terhadap reservasi aktif.</DialogDescription></DialogHeader><div className="grid grid-cols-1 gap-3">
     <UnitPicker key={`single-${item.key}-${item.tab}`} units={source} tab={item.tab} validDates={validDates} priceOf={priceOf} isFree={(u) => available(u, draft.start_date, draft.end_date, item.key)} initialBuilding={draft.building_code || "ALL"} selectedId={unitId} onSelect={choose} />
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Mulai" required><Input aria-label="Mulai" type="date" value={draft.start_date} onChange={(e) => setDraft({ ...draft, start_date: e.target.value })} /></Field><Field label="Selesai" required><Input aria-label="Selesai" type="date" value={draft.end_date} min={draft.start_date} onChange={(e) => setDraft({ ...draft, end_date: e.target.value })} /></Field></div>
+    {(meeting || manasik) && (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {meeting && <Field label="Durasi pakai" required><SelectBox label="Durasi pakai" value={duration} onChange={onDuration} options={[{ value: "8", label: "8 jam" }, { value: "12", label: "12 jam" }]} /></Field>}
+        {manasik && <Field label="Kategori peserta" required><SelectBox label="Kategori peserta" value={manasikCat} onChange={onManasikCat} options={MANASIK_CATEGORIES.map((x) => ({ value: x.value, label: x.label }))} /></Field>}
+      </div>
+    )}
     {unit && <div className={`rounded-lg border p-3 text-sm ${isAvailable ? "border-success/30 bg-success/10" : "border-destructive/30 bg-destructive/10"}`}><b>{isAvailable ? "Unit tersedia" : "Unit tidak tersedia"}</b><p>{nights} {item.tab === "KAMAR" ? "malam" : "hari"} × {rupiah(unitPrice)} = <b>{rupiah(unitPrice * nights)}</b></p></div>}
     {item.tab === "KAMAR" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.transit} onChange={(e) => setDraft({ ...draft, transit: e.target.checked })} /> Transit</label>}
   </div><DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={submit}>Simpan baris</Button></DialogFooter></DialogContent></Dialog>;

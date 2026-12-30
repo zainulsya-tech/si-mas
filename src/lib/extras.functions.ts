@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHECKLIST_KINDS, type ChecklistLists } from "./daily-cleaning";
+import type { FacilityRates } from "./facility-rates";
 import {
   applyInventoryOp,
   getInventoryDocs,
@@ -9,6 +10,7 @@ import {
   getPeriodPrices,
   getRefData,
   replaceReservation,
+  saveFacilityRates,
   saveMaintPhotoOp,
   savePeriodPrices,
   saveRefList,
@@ -66,6 +68,22 @@ export const refSave = createServerFn({ method: "POST" })
     const kind = data.kind as RefKind;
     const values = data.values as RefItem[] | ChecklistLists;
     return saveRefList(kind, values, data.baseRev, context.supabase);
+  });
+
+const optRate = z.number().min(0).max(1_000_000_000).nullable();
+const facilityRatesSchema = z.record(
+  z.string().min(1).max(60),
+  z.object({ rate_8: optRate, rate_12: optRate, rate_adult: optRate, rate_child: optRate }),
+);
+
+/** Extra facility tariffs (8/12 hour meeting rooms and adult/child manasik field). */
+export const facilityRateSave = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d) => z.object({ rates: facilityRatesSchema, baseRev }).parse(d))
+  .handler(async ({ data, context }) => {
+    if (!(await can(context as unknown as Ctx, ["master.edit", "settings.manage"])))
+      return { ok: false, error: "Anda tidak berhak mengubah tarif." };
+    return saveFacilityRates(data.rates as FacilityRates, data.baseRev, context.supabase);
   });
 
 /** Service price per period, readable by every signed-in officer. */

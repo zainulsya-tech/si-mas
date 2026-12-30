@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { periodPriceGet, refGet } from "@/lib/extras.functions";
 import { ID_TYPES, PAY_METHOD } from "@/lib/sim";
 import { DEFAULT_CHECKLISTS } from "@/lib/daily-cleaning";
+import type { FacilityRates } from "@/lib/facility-rates";
 
 export type RefItem = { value: string; label: string };
 export type PeriodPrice = {
@@ -25,7 +26,8 @@ export function useRefLists() {
     pay_methods: q.data?.pay_methods?.length ? q.data.pay_methods : defaultPay,
     id_types: q.data?.id_types?.length ? q.data.id_types : defaultId,
     checklists: q.data?.checklists ?? DEFAULT_CHECKLISTS,
-    revs: q.data?.revs ?? { pay_methods: "0", id_types: "0", checklists: "0" },
+    facility_rates: (q.data?.facility_rates ?? {}) as FacilityRates,
+    revs: q.data?.revs ?? { pay_methods: "0", id_types: "0", checklists: "0", facility_rates: "0" },
     loading: q.isLoading,
   };
 }

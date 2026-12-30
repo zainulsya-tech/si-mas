@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ID_TYPES, PAY_METHOD } from "./sim";
 import { normalizeChecklists, type ChecklistLists } from "./daily-cleaning";
+import { normalizeFacilityRates, type FacilityRates } from "./facility-rates";
 
 export type RefKind = "pay_methods" | "id_types" | "checklists";
 
@@ -62,6 +63,8 @@ const KEYS = {
   checklistsRev: "ref.cleaning_checklists.rev",
   period: "rates.period",
   periodRev: "rates.period.rev",
+  facRates: "rates.facility",
+  facRatesRev: "rates.facility.rev",
 } as const;
 
 const STOCK_PREFIX = "inv.stock.";
@@ -217,21 +220,28 @@ async function saveWithRev<T>(key: string, revKey: string, baseRev: string | und
   return { ok: true, rev: token };
 }
 
-export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]; id_types: RefItem[]; checklists: ChecklistLists; revs: { pay_methods: string; id_types: string; checklists: string } }> {
-  const [pay, id, checks, payRev, idRev, checksRev] = await Promise.all([
+export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]; id_types: RefItem[]; checklists: ChecklistLists; facility_rates: FacilityRates; revs: { pay_methods: string; id_types: string; checklists: string; facility_rates: string } }> {
+  const [pay, id, checks, facRates, payRev, idRev, checksRev, facRatesRev] = await Promise.all([
     readJson<RefItem[] | null>(KEYS.pay, null, sb),
     readJson<RefItem[] | null>(KEYS.id, null, sb),
     readJson<unknown>(KEYS.checklists, null, sb),
+    readJson<unknown>(KEYS.facRates, null, sb),
     readRev(KEYS.payRev, sb),
     readRev(KEYS.idRev, sb),
     readRev(KEYS.checklistsRev, sb),
+    readRev(KEYS.facRatesRev, sb),
   ]);
   return {
     pay_methods: pay?.length ? pay : defaultRef(PAY_METHOD),
     id_types: id?.length ? id : defaultRef(Object.fromEntries(ID_TYPES.map((x) => [x, x]))),
     checklists: normalizeChecklists(checks),
-    revs: { pay_methods: payRev, id_types: idRev, checklists: checksRev },
+    facility_rates: normalizeFacilityRates(facRates),
+    revs: { pay_methods: payRev, id_types: idRev, checklists: checksRev, facility_rates: facRatesRev },
   };
+}
+
+export async function saveFacilityRates(rates: FacilityRates, baseRev: string | undefined, sb?: unknown) {
+  return saveWithRev(KEYS.facRates, KEYS.facRatesRev, baseRev, normalizeFacilityRates(rates), sb);
 }
 
 export async function saveRefList(kind: RefKind, values: RefItem[] | ChecklistLists, baseRev: string | undefined, sb?: unknown) {
