@@ -65,3 +65,5 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+Perubahan yang di-push ke branch `main` disinkronkan ke editor Lovable.
