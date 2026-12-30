@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, EyeOff, IdCard, KeyRound, Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
+import { BedDouble, ClipboardCheck, Eye, EyeOff, IdCard, KeyRound, Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { APP_VERSION, DEFAULT_ROLE_LIST, DEPT, roleLabel, usernameToEmail, type RoleOption } from "@/lib/sim";
+import { DEFAULT_ROLE_LIST, DEPT, roleLabel, usernameToEmail, type RoleOption } from "@/lib/sim";
 import { refGet } from "@/lib/extras.functions";
 import { activeRoleKey } from "@/hooks/use-me";
 import { setActiveRole } from "@/lib/role.functions";
@@ -49,6 +49,11 @@ export function LoginPage() {
       const parent = card?.parentElement;
       if (!card || !parent) return;
       const style = card.style as CSSStyleDeclaration & { zoom: string };
+      if (window.matchMedia("(min-width: 1024px)").matches) {
+        style.zoom = "1";
+        card.style.maxHeight = "";
+        return;
+      }
       style.zoom = "1";
       const prevMax = card.style.maxHeight;
       card.style.maxHeight = "none";
@@ -164,9 +169,43 @@ export function LoginPage() {
       />
       <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 h-[28rem] w-[28rem] rounded-full bg-brand-500/40 blur-[120px]" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-44 -right-40 h-[30rem] w-[30rem] rounded-full bg-gold/25 blur-[130px]" />
-      <main ref={cardRef} className="relative z-10 flex max-h-full w-full max-w-[21.5rem] flex-col overflow-hidden rounded-2xl border border-gold/40 bg-paper text-ink shadow-xl sm:max-w-sm">
-        <div ref={contentRef} className="no-scrollbar overflow-y-auto overscroll-contain">
-          <header className="login-head border-b-2 border-gold bg-linear-to-b from-brand-900 to-brand-600 px-5 pb-3 pt-4 text-center sm:px-6 sm:pb-5 sm:pt-6">
+      <main ref={cardRef} className="relative z-10 grid max-h-full w-full max-w-[21.5rem] overflow-hidden rounded-2xl border border-gold/40 bg-paper text-ink shadow-xl sm:max-w-sm lg:max-h-[min(92dvh,760px)] lg:max-w-5xl lg:grid-cols-[1.05fr_1fr] lg:rounded-3xl lg:border-gold/30 lg:shadow-2xl">
+        <aside className="relative hidden min-h-0 flex-col justify-between overflow-hidden bg-linear-to-br from-brand-900 via-brand-700 to-brand-600 p-9 text-paper lg:flex">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gold/20 blur-3xl" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-brand-500/35 blur-3xl" />
+          <div className="relative z-10 flex items-center gap-3.5">
+            <img src={"/logo.png"} alt="Logo ASRAMA HAJI JAKARTA" width={56} height={56} className="h-14 w-14 shrink-0 rounded-xl bg-paper/95 object-contain p-1.5 shadow-md" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
+              <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">Asrama Haji Jakarta</p>
+              <p className="text-xs text-paper/75">Sistem Informasi Manajemen</p>
+            </div>
+          </div>
+          <div className="relative z-10 py-6">
+            <span className="inline-block rounded-full border border-gold-soft/40 bg-paper/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gold-soft">Layanan Terpadu</span>
+            <h2 className="mt-4 text-[28px] font-extrabold leading-[1.2] tracking-tight">Satu sistem untuk layanan asrama haji yang cepat, rapi, dan terpercaya.</h2>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-paper/75">Kelola reservasi kamar dan aula, pembayaran, kebersihan, pemeliharaan, serta laporan operasional dalam satu tempat.</p>
+            <div className="mt-6 grid gap-3">
+              {[
+                { icon: BedDouble, title: "Reservasi & Hunian", text: "Kamar, aula, ruang rapat, dan lapangan manasik." },
+                { icon: ClipboardCheck, title: "Operasional Harian", text: "Kebersihan, QC, pemeliharaan, dan inventaris." },
+                { icon: ShieldCheck, title: "Keuangan & Hak Akses", text: "Kwitansi, laporan, dan izin tiap peran." },
+              ].map((f) => (
+                <div key={f.title} className="flex items-start gap-3 rounded-xl border border-paper/10 bg-paper/[0.07] px-3.5 py-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold/20 text-gold-soft"><f.icon className="h-4 w-4" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold">{f.title}</span>
+                    <span className="block text-xs leading-snug text-paper/70">{f.text}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <p className="relative z-10 text-[11px] leading-relaxed text-paper/60">Sistem internal resmi Asrama Haji Jakarta.</p>
+        </aside>
+        <section className="flex min-h-0 min-w-0 flex-col">
+        <div ref={contentRef} className="no-scrollbar flex-1 overflow-y-auto overscroll-contain">
+          <header className="login-head border-b-2 border-gold bg-linear-to-b from-brand-900 to-brand-600 px-5 pb-3 pt-4 text-center sm:px-6 sm:pb-5 sm:pt-6 lg:hidden">
             <img
               src={"/logo.png"}
               alt="Logo ASRAMA HAJI JAKARTA"
@@ -181,9 +220,9 @@ export function LoginPage() {
               KEMENTERIAN HAJI DAN UMRAH REPUBLIK INDONESIA
             </span>
           </header>
-          <div className="login-body px-5 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5">
-            <h2 className="text-[15px] font-bold sm:text-base">Masuk ke akun petugas</h2>
-            <p className="mt-0.5 text-xs text-ink-muted">
+          <div className="login-body px-5 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5 lg:px-10 lg:pb-7 lg:pt-10">
+            <h2 className="text-[15px] font-bold sm:text-base lg:text-2xl lg:tracking-tight">Masuk ke akun petugas</h2>
+            <p className="mt-0.5 text-xs text-ink-muted lg:mt-1.5 lg:text-sm">
               Gunakan nama pengguna / NIP dan kata sandi yang diberikan Administrator.
             </p>
             <form className="mt-3 space-y-2.5 sm:mt-4 sm:space-y-3.5" noValidate onSubmit={(e) => void submit(e)}>
@@ -295,16 +334,14 @@ export function LoginPage() {
               Verifikasi keaslian Invoice / Kwitansi
             </Link>
           </div>
-          <footer className="border-t border-ink-line/50 px-5 py-2 text-center text-[10.5px] leading-snug text-ink-muted sm:px-6 sm:py-3 sm:text-[11px] sm:leading-relaxed">
+          <footer className="border-t border-ink-line/50 px-5 py-2 text-center text-[10.5px] leading-snug text-ink-muted sm:px-6 sm:py-3 sm:text-[11px] sm:leading-relaxed lg:px-10">
             Hak Cipta © 2026 Kementerian Haji dan Umrah Republik Indonesia
-            <span className="block opacity-80">
-              Pusat Bantuan 0816243154 · Senin–Jumat, 08.00–16.00 WIB · {APP_VERSION}
-            </span>
           </footer>
         </div>
+        </section>
       </main>
       <Dialog open={!!rolePick} onOpenChange={(o) => !o && void cancelRolePick()}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Pilih peran</DialogTitle>
             <DialogDescription>Akun Anda memiliki beberapa peran. Pilih peran yang dipakai sekarang. Peran dapat diganti dari header.</DialogDescription>
@@ -355,29 +392,29 @@ function RequestDialog({ kind, onClose }: { kind: "REGISTER" | "RESET" | null; o
 
   return (
     <Dialog open={kind !== null} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{isReg ? "Daftar Akun Petugas" : "Permohonan lupa kata sandi"}</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="sm:text-xl">{isReg ? "Daftar Akun Petugas" : "Permohonan lupa kata sandi"}</DialogTitle>
+          <DialogDescription className="sm:text-sm">
             {isReg
               ? "Isi data Anda. Akun dan kata sandi akan dibuatkan Administrator setelah diverifikasi."
               : "Administrator akan memverifikasi lalu memberikan kata sandi baru kepada Anda."}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-3">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
           {isReg && (
             <Field label="Nama Lengkap" required>
               <Input aria-label="Nama Lengkap" value={f.full_name} maxLength={120} onChange={(e) => set("full_name", e.target.value)} />
             </Field>
           )}
-          <Field label={isReg ? "Nama pengguna yang diinginkan" : "Nama Pengguna / NIP"} required>
-            <Input aria-label="Nama pengguna" value={f.username} maxLength={40} autoCapitalize="none" onChange={(e) => set("username", e.target.value)} />
-          </Field>
           {isReg && (
             <Field label="NIP">
               <Input aria-label="NIP" value={f.nip} maxLength={40} onChange={(e) => set("nip", e.target.value)} />
             </Field>
           )}
+          <Field label={isReg ? "Nama pengguna yang diinginkan" : "Nama Pengguna / NIP"} required>
+            <Input aria-label="Nama pengguna" value={f.username} maxLength={40} autoCapitalize="none" onChange={(e) => set("username", e.target.value)} />
+          </Field>
           <Field label="No. Telepon / WhatsApp" required>
             <Input aria-label="No. Telepon" value={f.phone} maxLength={30} placeholder="08xxxxxxxxxx" onChange={(e) => set("phone", e.target.value)} />
           </Field>
@@ -391,9 +428,11 @@ function RequestDialog({ kind, onClose }: { kind: "REGISTER" | "RESET" | null; o
               />
             </Field>
           )}
-          <Field label="Keterangan">
-            <Textarea aria-label="Keterangan" value={f.note} maxLength={500} onChange={(e) => set("note", e.target.value)} />
-          </Field>
+          <div className={isReg ? "" : "sm:col-span-2"}>
+            <Field label="Keterangan">
+              <Textarea aria-label="Keterangan" value={f.note} maxLength={500} onChange={(e) => set("note", e.target.value)} />
+            </Field>
+          </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
