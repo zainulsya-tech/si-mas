@@ -16,7 +16,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { APP_VERSION, DEPT, ROLE_KEYS, roleLabel, usernameToEmail, type RoleKey } from "@/lib/sim";
+import { APP_VERSION, DEFAULT_ROLE_LIST, DEPT, roleLabel, usernameToEmail, type RoleOption } from "@/lib/sim";
+import { refGet } from "@/lib/extras.functions";
 import { activeRoleKey } from "@/hooks/use-me";
 import { setActiveRole } from "@/lib/role.functions";
 import { audit, db } from "@/lib/db";
@@ -34,7 +35,9 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dialog, setDialog] = useState<"REGISTER" | "RESET" | null>(null);
-  const [rolePick, setRolePick] = useState<{ userId: string; roles: RoleKey[] } | null>(null);
+  const [rolePick, setRolePick] = useState<{ userId: string; roles: string[] } | null>(null);
+  const [roleList, setRoleList] = useState<RoleOption[]>(DEFAULT_ROLE_LIST);
+  const getRefs = useServerFn(refGet);
   const cardRef = useRef<HTMLElement>(null);
   const saveActiveRole = useServerFn(setActiveRole);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -96,8 +99,15 @@ export function LoginPage() {
     localStorage.setItem("sim.remember", remember ? "1" : "0");
     sessionStorage.setItem("sim.tab", "1");
     localStorage.removeItem(activeRoleKey(data.user.id));
-    const { data: roleRows } = await db("user_roles").select("role").eq("user_id", data.user.id);
-    const roles = ROLE_KEYS.filter((k) => ((roleRows ?? []) as { role: string }[]).some((x) => x.role === k));
+    const [roleResult, refResult] = await Promise.all([
+      db("user_roles").select("role").eq("user_id", data.user.id),
+      Promise.resolve(getRefs()).catch(() => null),
+    ]);
+    const list = refResult?.roles?.length ? refResult.roles : DEFAULT_ROLE_LIST;
+    setRoleList(list);
+    const owned = ((roleResult.data ?? []) as { role: string }[]).map((x) => String(x.role));
+    const ordered = list.map((x) => x.value).filter((v) => owned.includes(v));
+    const roles = [...ordered, ...owned.filter((v) => !ordered.includes(v))];
     if (roles.length > 1) {
       setBusy(false);
       setRolePick({ userId: data.user.id, roles });
@@ -114,7 +124,7 @@ export function LoginPage() {
     void audit("LOGIN", "Sesi", `${uname} masuk ke sistem`);
     void navigate({ to: "/dasbor", replace: true });
   };
-  const pickRole = async (role: RoleKey) => {
+  const pickRole = async (role: string) => {
     if (!rolePick) return;
     const userId = rolePick.userId;
     setBusy(true);
@@ -301,7 +311,7 @@ export function LoginPage() {
           </DialogHeader>
           <div className="grid gap-2">
             {rolePick?.roles.map((r) => (
-              <Button key={r} variant="outline" className="justify-start" onClick={() => void pickRole(r)}>{roleLabel(r)}</Button>
+              <Button key={r} variant="outline" className="justify-start" onClick={() => void pickRole(r)}>{roleLabel(r, roleList)}</Button>
             ))}
           </div>
         </DialogContent>

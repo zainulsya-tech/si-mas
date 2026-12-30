@@ -14,6 +14,80 @@ import type { PeriodPrice, RefItem } from "@/hooks/use-refs";
 import type { ChecklistKind, ChecklistLists } from "@/lib/daily-cleaning";
 import { Panel } from "./kit";
 
+/** Daftar peran: tambah peran baru, ganti nama, dan hapus peran yang tidak dipakai. */
+export function RolesPanel() {
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const getFn = useServerFn(refGet);
+  const saveFn = useServerFn(refSave);
+  const canEdit = (me?.can("rbac.manage") || me?.can("master.edit")) ?? false;
+  const q = useQuery({ queryKey: ["ref-lists"], queryFn: () => getFn(), staleTime: 0 });
+  const [rows, setRows] = useState<RefItem[]>([]);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [rev, setRev] = useState("0");
+  useEffect(() => {
+    if (!dirty && q.data) {
+      setRows(q.data.roles ?? []);
+      setRev(q.data.revs?.roles ?? "0");
+    }
+  }, [q.data, dirty]);
+  const add = () => {
+    setDirty(true);
+    setRows((p) => [...p, { value: `NEW_${Date.now()}`, label: "" }]);
+  };
+  const remove = (i: number) => {
+    setDirty(true);
+    setRows((p) => p.filter((_, j) => j !== i));
+  };
+  const save = async () => {
+    const cleaned = rows.map((x) => ({ label: x.label.trim(), value: x.value })).filter((x) => x.label);
+    if (!cleaned.length) return toast.error("Daftar peran minimal satu.");
+    const taken: string[] = [];
+    const values = cleaned.map((x) => {
+      const v = x.value.startsWith("NEW_") ? slug(x.label, taken) : x.value;
+      taken.push(v);
+      return { value: v, label: x.label };
+    });
+    if (!values.some((x) => x.value === "SUPER_ADMIN")) return toast.error("Peran Super Admin wajib ada.");
+    setBusy(true);
+    const res = await saveFn({ data: { kind: "roles", values, baseRev: rev } });
+    setBusy(false);
+    if (!res.ok) return toast.error(res.error ?? "Gagal menyimpan.");
+    await audit("UBAH", "Hak Akses", `Daftar Peran · ${values.length} peran`);
+    if (typeof res.rev === "string") setRev(res.rev);
+    toast.success("Daftar peran tersimpan.");
+    setDirty(false);
+    void qc.invalidateQueries({ queryKey: ["ref-lists"] });
+    void qc.invalidateQueries({ queryKey: ["me"] });
+    return;
+  };
+  return (
+    <Panel title="Daftar Peran">
+      <p className="mb-3 text-sm text-muted-foreground">
+        Peran yang dapat dipasang ke pengguna. Tambah peran baru, ganti nama, atau hapus peran. Peran yang masih dipakai pengguna tidak dapat dihapus. Nama peran yang diganti otomatis tampil di seluruh aplikasi; izin diatur di Matriks Hak Akses di bawah.
+      </p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Button onClick={add} disabled={!canEdit}><Plus /> Tambah peran</Button>
+        <Button variant="outline" onClick={() => void save()} disabled={!canEdit || busy}>
+          <Save /> {busy ? "Menyimpan…" : "Simpan"}
+        </Button>
+        {dirty && <span className="self-center text-xs text-muted-foreground">Ada perubahan belum disimpan.</span>}
+      </div>
+      <div className="space-y-2">
+        {rows.map((r, i) => (
+          <div key={`${r.value}-${i}`} className="flex items-center gap-2">
+            <span className="w-36 shrink-0 truncate font-mono text-xs text-muted-foreground" title={r.value}>{r.value.startsWith("NEW_") ? "(baru)" : r.value}</span>
+            <Input aria-label={`Nama peran ${i + 1}`} value={r.label} disabled={!canEdit} placeholder="Nama peran…" onChange={(e) => { setDirty(true); setRows((p) => p.map((x, j) => (j === i ? { ...x, label: e.target.value } : x))); }} />
+            <Button size="icon-sm" variant="ghost" aria-label={`Hapus ${r.label || "peran"}`} disabled={!canEdit || r.value === "SUPER_ADMIN"} title={r.value === "SUPER_ADMIN" ? "Peran Super Admin wajib ada" : undefined} onClick={() => remove(i)}><Trash2 /></Button>
+          </div>
+        ))}
+        {!rows.length && <p className="text-sm text-muted-foreground">{q.isLoading ? "Memuat…" : "Belum ada peran."}</p>}
+      </div>
+    </Panel>
+  );
+}
+
 const slug = (label: string, taken: string[]) => {
   const base = label.trim().toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "ITEM";
   let v = base;

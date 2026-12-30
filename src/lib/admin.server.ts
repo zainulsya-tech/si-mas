@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { usernameToEmail, type RoleKey } from "./sim";
+import { usernameToEmail } from "./sim";
 
 export type UserInput = {
   username: string;
@@ -8,7 +8,7 @@ export type UserInput = {
   phone?: string | undefined;
   buildingCode?: string | undefined;
   zoneCode?: string | undefined;
-  roles: RoleKey[];
+  roles: string[];
   userType?: string | undefined;
   mustChangePassword?: boolean | undefined;
   password: string;
@@ -19,6 +19,10 @@ type UntypedTable = {
   update: (v: Record<string, unknown>) => { eq: (c: string, v: string) => Promise<{ error: { message?: string } | null }> };
 };
 const profilesTable = () => supabaseAdmin.from("profiles") as unknown as UntypedTable;
+const userRolesTable = () => supabaseAdmin.from("user_roles") as unknown as {
+  insert: (v: Record<string, unknown>[]) => Promise<{ error: { message?: string } | null }>;
+  delete: () => { eq: (c: string, v: string) => Promise<{ error: { message?: string } | null }> };
+};
 
 export async function createStaffUser(input: UserInput): Promise<{ ok: boolean; error?: string }> {
   const username = input.username.trim().toLowerCase();
@@ -52,9 +56,7 @@ export async function createStaffUser(input: UserInput): Promise<{ ok: boolean; 
     building_code: input.buildingCode ?? null,
     zone_code: input.zoneCode ?? null,
   });
-  const { error: rErr } = await supabaseAdmin
-    .from("user_roles")
-    .insert(input.roles.map((role) => ({ user_id: id, role })));
+  const { error: rErr } = await userRolesTable().insert(input.roles.map((role) => ({ user_id: id, role })));
   if (pErr || rErr) {
     console.error("profile/role insert failed", pErr?.message, rErr?.message);
     await supabaseAdmin.auth.admin.deleteUser(id);
@@ -93,7 +95,7 @@ export type UserPatch = {
   phone?: string | undefined;
   buildingCode?: string | undefined;
   zoneCode?: string | undefined;
-  roles: RoleKey[];
+  roles: string[];
   userType?: string | undefined;
   mustChangePassword?: boolean | undefined;
   active: boolean;
@@ -112,10 +114,8 @@ export async function updateStaffUser(p: UserPatch): Promise<{ ok: boolean; erro
     })
     .eq("id", p.userId);
   if (error) return { ok: false, error: "Gagal menyimpan profil." };
-  await supabaseAdmin.from("user_roles").delete().eq("user_id", p.userId);
-  await supabaseAdmin
-    .from("user_roles")
-    .insert(p.roles.map((role) => ({ user_id: p.userId, role })));
+  await userRolesTable().delete().eq("user_id", p.userId);
+  await userRolesTable().insert(p.roles.map((role) => ({ user_id: p.userId, role })));
   const { data: currentUser } = await supabaseAdmin.auth.admin.getUserById(p.userId);
   const meta = {
     ...((currentUser.user?.user_metadata ?? {}) as Record<string, unknown>),

@@ -1,9 +1,9 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { ID_TYPES, PAY_METHOD } from "./sim";
+import { DEFAULT_ROLE_LIST, ID_TYPES, PAY_METHOD } from "./sim";
 import { normalizeChecklists, type ChecklistLists } from "./daily-cleaning";
 import { normalizeFacilityRates, type FacilityRates } from "./facility-rates";
 
-export type RefKind = "pay_methods" | "id_types" | "checklists";
+export type RefKind = "pay_methods" | "id_types" | "checklists" | "roles";
 
 export type RefItem = { value: string; label: string };
 export type PeriodPrice = {
@@ -65,6 +65,8 @@ const KEYS = {
   periodRev: "rates.period.rev",
   facRates: "rates.facility",
   facRatesRev: "rates.facility.rev",
+  roles: "ref.roles",
+  rolesRev: "ref.roles.rev",
 } as const;
 
 const STOCK_PREFIX = "inv.stock.";
@@ -220,23 +222,78 @@ async function saveWithRev<T>(key: string, revKey: string, baseRev: string | und
   return { ok: true, rev: token };
 }
 
-export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]; id_types: RefItem[]; checklists: ChecklistLists; facility_rates: FacilityRates; revs: { pay_methods: string; id_types: string; checklists: string; facility_rates: string } }> {
-  const [pay, id, checks, facRates, payRev, idRev, checksRev, facRatesRev] = await Promise.all([
+const ROLE_KEY_RE = /^[A-Za-z0-9_.-]{2,60}$/;
+function normalizeRoles(raw: unknown): RefItem[] {
+  const arr = Array.isArray(raw) ? raw : null;
+  if (!arr || !arr.length) return DEFAULT_ROLE_LIST.map((x) => ({ ...x }));
+  const out: RefItem[] = [];
+  const seen = new Set<string>();
+  for (const x of arr as unknown[]) {
+    if (!x || typeof x !== "object") continue;
+    const r = x as { value?: unknown; label?: unknown };
+    const value = String(r.value ?? "").trim();
+    const label = String(r.label ?? "").trim();
+    if (!ROLE_KEY_RE.test(value) || !label || seen.has(value)) continue;
+    seen.add(value);
+    out.push({ value, label: label.slice(0, 80) });
+  }
+  return out.length ? out : DEFAULT_ROLE_LIST.map((x) => ({ ...x }));
+}
+
+/** Daftar peran untuk formulir pengguna dan matriks hak akses. */
+export async function getRoleList(sb?: unknown): Promise<RefItem[]> {
+  const raw = await readJson<unknown>(KEYS.roles, null, sb);
+  return normalizeRoles(raw);
+}
+
+/** Simpan daftar peran; peran yang masih dipakai pengguna tidak dapat dihapus. */
+async function saveRoles(values: RefItem[], baseRev: string | undefined, sb?: unknown) {
+  const next = normalizeRoles(values);
+  if (next.length !== values.length || new Set(next.map((x) => x.value)).size !== next.length) {
+    return { ok: false, error: "Data peran tidak valid atau ada kode peran ganda." };
+  }
+  if (!next.some((x) => x.value === "SUPER_ADMIN")) {
+    return { ok: false, error: "Peran Super Admin wajib ada." };
+  }
+  const prev = await getRoleList(sb);
+  const nextKeys = new Set(next.map((x) => x.value));
+  const removed = prev.map((x) => x.value).filter((k) => !nextKeys.has(k));
+  const adminDb = supabaseAdmin as unknown as AnyClient;
+  if (removed.length) {
+    const { data: used, error } = await adminDb.from("user_roles").select("role").in("role", removed);
+    if (error) return { ok: false, error: "Pemakaian peran gagal diperiksa. Coba lagi." };
+    const names = Array.from(new Set(((used ?? []) as { role: string }[]).map((x) => x.role)));
+    if (names.length) {
+      const labels = names.map((k) => prev.find((x) => x.value === k)?.label ?? k);
+      return { ok: false, error: `Peran masih dipakai pengguna: ${labels.join(", ")}. Lepas peran dari pengguna dulu.` };
+    }
+  }
+  const res = await saveWithRev(KEYS.roles, KEYS.rolesRev, baseRev, next, sb);
+  if (!res.ok) return res;
+  if (removed.length) await adminDb.from("role_permissions").delete().in("role", removed);
+  return res;
+}
+
+export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]; id_types: RefItem[]; checklists: ChecklistLists; facility_rates: FacilityRates; roles: RefItem[]; revs: { pay_methods: string; id_types: string; checklists: string; facility_rates: string; roles: string } }> {
+  const [pay, id, checks, facRates, roles, payRev, idRev, checksRev, facRatesRev, rolesRev] = await Promise.all([
     readJson<RefItem[] | null>(KEYS.pay, null, sb),
     readJson<RefItem[] | null>(KEYS.id, null, sb),
     readJson<unknown>(KEYS.checklists, null, sb),
     readJson<unknown>(KEYS.facRates, null, sb),
+    readJson<unknown>(KEYS.roles, null, sb),
     readRev(KEYS.payRev, sb),
     readRev(KEYS.idRev, sb),
     readRev(KEYS.checklistsRev, sb),
     readRev(KEYS.facRatesRev, sb),
+    readRev(KEYS.rolesRev, sb),
   ]);
   return {
     pay_methods: pay?.length ? pay : defaultRef(PAY_METHOD),
     id_types: id?.length ? id : defaultRef(Object.fromEntries(ID_TYPES.map((x) => [x, x]))),
     checklists: normalizeChecklists(checks),
     facility_rates: normalizeFacilityRates(facRates),
-    revs: { pay_methods: payRev, id_types: idRev, checklists: checksRev, facility_rates: facRatesRev },
+    roles: normalizeRoles(roles),
+    revs: { pay_methods: payRev, id_types: idRev, checklists: checksRev, facility_rates: facRatesRev, roles: rolesRev },
   };
 }
 
@@ -246,6 +303,7 @@ export async function saveFacilityRates(rates: FacilityRates, baseRev: string | 
 
 export async function saveRefList(kind: RefKind, values: RefItem[] | ChecklistLists, baseRev: string | undefined, sb?: unknown) {
   if (kind === "checklists") return saveWithRev(KEYS.checklists, KEYS.checklistsRev, baseRev, normalizeChecklists(values), sb);
+  if (kind === "roles") return saveRoles(values as RefItem[], baseRev, sb);
   const list = values as RefItem[];
   if (kind === "pay_methods") return saveWithRev(KEYS.pay, KEYS.payRev, baseRev, list, sb);
   return saveWithRev(KEYS.id, KEYS.idRev, baseRev, list, sb);

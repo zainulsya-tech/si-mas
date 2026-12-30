@@ -10,11 +10,9 @@ import {
   revokeStaffSessions,
   updateStaffUser,
 } from "./admin.server";
-import { ROLE_KEYS, type RoleKey } from "./sim";
-
 type Result = { ok: boolean; error?: string };
 
-const roleSchema = z.custom<RoleKey>((v) => typeof v === "string" && ROLE_KEYS.includes(v as RoleKey));
+const roleSchema = z.string().trim().min(1).max(60);
 const text = (max: number) => z.string().trim().max(max);
 const optional = (max: number) =>
   text(max)

@@ -70,8 +70,21 @@ export const ROLES = {
 } as const;
 export type RoleKey = keyof typeof ROLES;
 export const ROLE_KEYS = Object.keys(ROLES) as RoleKey[];
-export const roleLabel = (r: string | null | undefined) =>
-  r && r in ROLES ? ROLES[r as RoleKey].label : "-";
+export type RoleOption = { value: string; label: string };
+export const DEFAULT_ROLE_LIST: RoleOption[] = ROLE_KEYS.map((k) => ({
+  value: k,
+  label: ROLES[k].label,
+}));
+/** Label peran dari daftar master; peran bawaan dipakai bila daftar tidak diberikan. */
+export const roleLabel = (r: string | null | undefined, list?: RoleOption[]) => {
+  if (!r) return "-";
+  const hit = list?.find((x) => x.value === r);
+  if (hit) return hit.label;
+  return r in ROLES ? ROLES[r as RoleKey].label : r;
+};
+/** Izin bawaan peran; peran kustom tidak punya izin bawaan. */
+export const defaultPermsOf = (r: string): string[] =>
+  (DEFAULT_PERMS as Record<string, string[]>)[r] ?? [];
 
 export const PERM_GROUPS: { key: string; label: string; perms: [string, string][] }[] = [
   { key: "dashboard", label: "Dasbor", perms: [["dashboard.view", "Lihat"]] },

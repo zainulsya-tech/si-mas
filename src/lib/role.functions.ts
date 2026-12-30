@@ -1,9 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { ROLE_KEYS, type RoleKey } from "./sim";
+import type { RoleKey } from "./sim";
 
-const roleSchema = z.custom<RoleKey>((v) => typeof v === "string" && ROLE_KEYS.includes(v as RoleKey));
+/** Nama peran bebas; keanggotaan peran diperiksa oleh fungsi database set_active_role. */
+const roleSchema = z.string().trim().min(1).max(60);
 
 type RpcResult = { data: unknown; error: { message?: string; code?: string } | null };
 type RpcClient = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<RpcResult> };

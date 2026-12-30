@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { periodPriceGet, refGet } from "@/lib/extras.functions";
-import { ID_TYPES, PAY_METHOD } from "@/lib/sim";
+import { DEFAULT_ROLE_LIST, ID_TYPES, PAY_METHOD } from "@/lib/sim";
 import { DEFAULT_CHECKLISTS } from "@/lib/daily-cleaning";
 import type { FacilityRates } from "@/lib/facility-rates";
 
@@ -27,7 +27,8 @@ export function useRefLists() {
     id_types: q.data?.id_types?.length ? q.data.id_types : defaultId,
     checklists: q.data?.checklists ?? DEFAULT_CHECKLISTS,
     facility_rates: (q.data?.facility_rates ?? {}) as FacilityRates,
-    revs: q.data?.revs ?? { pay_methods: "0", id_types: "0", checklists: "0", facility_rates: "0" },
+    roles: q.data?.roles?.length ? q.data.roles : DEFAULT_ROLE_LIST,
+    revs: q.data?.revs ?? { pay_methods: "0", id_types: "0", checklists: "0", facility_rates: "0", roles: "0" },
     loading: q.isLoading,
   };
 }

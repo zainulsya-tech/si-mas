@@ -19,7 +19,8 @@ import { activeRoleKey, useMe, type Me } from "@/hooks/use-me";
 import { setActiveRole } from "@/lib/role.functions";
 import { useTaskCounts } from "@/hooks/use-task-counts";
 import { audit, db, type Row } from "@/lib/db";
-import { fmtDateTime, roleLabel, type RoleKey } from "@/lib/sim";
+import { fmtDateTime, roleLabel } from "@/lib/sim";
+import { useRefLists } from "@/hooks/use-refs";
 import { cn } from "@/lib/utils";
 import { CRUMBS, NAV, isNavActive, isPathActive, type NavItem, type NavLeaf, type To } from "./nav";
 import { ExportPreviewProvider } from "./export-preview";
@@ -44,6 +45,8 @@ function visibleNav(me: Me): NavItem[] {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { data: me } = useMe();
+  const { roles: roleList } = useRefLists();
+  const labelOf = (r: string | null | undefined) => roleLabel(r, roleList);
   const qc = useQueryClient();
   const saveActiveRole = useServerFn(setActiveRole);
   const navigate = useNavigate();
@@ -130,7 +133,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (me?.mustChangePassword && path !== "/profil") void navigate({ to: "/profil", replace: true });
   }, [me, path, navigate]);
-  const switchRole = async (r: RoleKey) => {
+  const switchRole = async (r: string) => {
     if (!me || r === me.role) return;
     let saved: { ok: boolean; error?: string };
     try {
@@ -145,7 +148,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     localStorage.setItem(activeRoleKey(me.id), r);
     setMobile(false);
     await qc.invalidateQueries();
-    toast.success(`Peran aktif: ${roleLabel(r)}`);
+    toast.success(`Peran aktif: ${labelOf(r)}`);
     await navigate({ to: "/dasbor" });
   };
   const active = (n: NavItem) => isNavActive(n, path);
@@ -170,19 +173,19 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex shrink-0 items-center gap-0.5 sm:ml-auto sm:gap-1">
           <p className="mr-2 hidden text-xs xl:block">
             Selamat datang, <span className="font-semibold uppercase">{me?.fullName ?? "…"}</span>.{" "}
-            <span className="text-sidebar-primary">({me?.roleLabel ?? ""})</span>
+            <span className="text-sidebar-primary">({labelOf(me?.role)})</span>
           </p>
           {me && me.roles.length > 1 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="hidden h-8 cursor-pointer items-center rounded-md px-2 text-xs font-medium hover:bg-sidebar-accent sm:flex" title="Ganti peran aktif">
-                  Peran: {me.roleLabel}
+                  Peran: {labelOf(me.role)}
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 {me.roles.map((r) => (
                   <DropdownMenuItem key={r} onSelect={() => void switchRole(r)}>
-                    {roleLabel(r)}{r === me.role ? " (aktif)" : ""}
+                    {labelOf(r)}{r === me.role ? " (aktif)" : ""}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -269,7 +272,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         r === me.role && "bg-sidebar-accent text-sidebar-accent-foreground",
                       )}
                     >
-                      {roleLabel(r)}
+                      {labelOf(r)}
                       {r === me.role && <span className="text-[11px] font-normal opacity-75">aktif</span>}
                     </button>
                   ))}

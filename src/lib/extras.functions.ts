@@ -56,15 +56,16 @@ export const refSave = createServerFn({ method: "POST" })
   .validator((d) =>
     z
       .object({
-        kind: z.enum(["pay_methods", "id_types", "checklists"]),
+        kind: z.enum(["pay_methods", "id_types", "checklists", "roles"]),
         values: z.union([z.array(refItem).min(1).max(60), checklistLists]),
         baseRev,
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    if (!(await can(context as unknown as Ctx, ["master.edit", "settings.manage"])))
-      return { ok: false, error: "Anda tidak berhak mengubah data master." };
+    const perms = data.kind === "roles" ? ["rbac.manage", "master.edit", "settings.manage"] : ["master.edit", "settings.manage"];
+    if (!(await can(context as unknown as Ctx, perms)))
+      return { ok: false, error: data.kind === "roles" ? "Anda tidak berhak mengelola peran." : "Anda tidak berhak mengubah data master." };
     const kind = data.kind as RefKind;
     const values = data.values as RefItem[] | ChecklistLists;
     return saveRefList(kind, values, data.baseRev, context.supabase);
