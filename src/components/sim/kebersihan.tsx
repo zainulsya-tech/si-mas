@@ -573,7 +573,7 @@ export function KebersihanPage() {
                       {checks[step] !== true && (
                         <Input
                           aria-label={`Keterangan ${step}`}
-                          placeholder="Keterangan (mis. barang hilang / rusak)"
+                          placeholder="Keterangan (mis. barang hilang)"
                           value={stepNotes[step] ?? ""}
                           onChange={(e) => { const v = e.target.value; setStepNotes((p) => ({ ...p, [step]: v })); }}
                         />
