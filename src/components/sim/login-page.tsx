@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Eye, EyeOff, IdCard, KeyRound, Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
+import { BedDouble, ClipboardCheck, Eye, EyeOff, IdCard, KeyRound, Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -184,11 +184,21 @@ export function LoginPage() {
         <aside className="relative hidden min-h-0 flex-col justify-between overflow-hidden bg-linear-to-br from-brand-900 via-brand-700 to-brand-600 p-9 text-paper lg:flex">
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gold/20 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-brand-500/35 blur-3xl" />
-          <p className="relative z-10 text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
-          <div className="relative z-10 flex flex-col items-center text-center">
-            <img src={"/logo.png"} alt="Logo SI - MAS" width={72} height={72} className="h-18 w-18 shrink-0 rounded-2xl bg-paper/95 object-contain p-2 shadow-md" />
-            <h2 className="mt-4 text-3xl font-extrabold uppercase tracking-wide">SI - MAS</h2>
-            <p className="mt-1.5 text-sm text-paper/75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
+          <div className="relative z-10 flex items-center gap-3">
+            <img src={"/logo.png"} alt="Logo SI - MAS" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl bg-paper/95 object-contain p-1.5 shadow-md" />
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
+              <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">SI - MAS</p>
+              <p className="text-[11px] text-paper/75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
+            </div>
+          </div>
+          <div className="relative z-10 py-6">
+            <h2 className="text-xl font-bold leading-snug tracking-tight">Layanan asrama haji dalam satu sistem.</h2>
+            <ul className="mt-4 space-y-2.5 text-sm text-paper/80">
+              <li className="flex items-center gap-2.5"><BedDouble className="h-4 w-4 shrink-0 text-gold-soft" /> Reservasi kamar dan aula</li>
+              <li className="flex items-center gap-2.5"><ClipboardCheck className="h-4 w-4 shrink-0 text-gold-soft" /> Kebersihan dan pemeliharaan</li>
+              <li className="flex items-center gap-2.5"><ShieldCheck className="h-4 w-4 shrink-0 text-gold-soft" /> Keuangan dan hak akses</li>
+            </ul>
           </div>
           <p className="relative z-10 text-[11px] leading-relaxed text-paper/60">Sistem internal resmi Asrama Haji Jakarta.</p>
         </aside>
