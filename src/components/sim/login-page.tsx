@@ -184,8 +184,8 @@ export function LoginPage() {
         <aside className="relative hidden min-h-0 flex-col justify-between overflow-hidden bg-linear-to-br from-brand-900 via-brand-700 to-brand-600 p-9 text-paper lg:flex">
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gold/20 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-brand-500/35 blur-3xl" />
-          <div className="relative z-10 flex items-center gap-3">
-            <img src={"/logo.png"} alt="Logo SI - MAS" width={48} height={48} className="h-12 w-12 shrink-0 rounded-xl bg-paper/95 object-contain p-1.5 shadow-md" />
+          <div className="relative z-10 flex items-center gap-4">
+            <img src={"/logo.png"} alt="Logo SI - MAS" width={72} height={72} className="h-16 w-16 shrink-0 rounded-2xl bg-paper object-contain p-2 shadow-lg ring-1 ring-gold/50 sm:h-18 sm:w-18" />
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
               <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">SI - MAS</p>
@@ -222,7 +222,7 @@ export function LoginPage() {
               width={64}
               height={64}
               fetchPriority="high"
-              className="mx-auto h-12 w-12 object-contain sm:h-16 sm:w-16"
+              className="mx-auto h-16 w-16 object-contain drop-shadow-md sm:h-20 sm:w-20"
             />
             <h1 className="mt-2 text-base font-extrabold uppercase tracking-wide text-paper sm:mt-3 sm:text-lg">SI - MAS</h1>
             <p className="text-[11px] font-medium text-gold-soft sm:text-xs">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
