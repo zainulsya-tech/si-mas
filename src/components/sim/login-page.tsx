@@ -188,8 +188,8 @@ export function LoginPage() {
             <img src={"/logo.png"} alt="Logo ASRAMA HAJI JAKARTA" width={56} height={56} className="h-14 w-14 shrink-0 rounded-xl bg-paper/95 object-contain p-1.5 shadow-md" />
             <div className="min-w-0">
               <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
-              <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">Asrama Haji Jakarta</p>
-              <p className="text-xs text-paper/75">Sistem Informasi Manajemen</p>
+              <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">SI - MAS</p>
+              <p className="text-xs text-paper/75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
             </div>
           </div>
           <div className="relative z-10 py-6">
@@ -225,8 +225,8 @@ export function LoginPage() {
               fetchPriority="high"
               className="mx-auto h-12 w-12 object-contain sm:h-16 sm:w-16"
             />
-            <h1 className="mt-2 text-base font-extrabold uppercase tracking-wide text-paper sm:mt-3 sm:text-lg">ASRAMA HAJI JAKARTA</h1>
-            <p className="text-[11px] font-medium text-gold-soft sm:text-xs">SIM - Sistem Informasi Manajemen</p>
+            <h1 className="mt-2 text-base font-extrabold uppercase tracking-wide text-paper sm:mt-3 sm:text-lg">SI - MAS</h1>
+            <p className="text-[11px] font-medium text-gold-soft sm:text-xs">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
             <span className="login-badge mt-2 inline-block rounded-full border border-paper/25 bg-paper/10 px-3 py-1 text-[9.5px] font-bold uppercase leading-tight tracking-wide text-gold-soft sm:mt-3">
               KEMENTERIAN HAJI DAN UMRAH REPUBLIK INDONESIA
             </span>

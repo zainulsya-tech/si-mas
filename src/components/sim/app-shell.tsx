@@ -166,8 +166,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
           <img src={"/logo.png"} alt="" width={36} height={36} className="h-8 w-8 shrink-0 rounded-md bg-paper/90 object-contain p-0.5 sm:h-9 sm:w-9" />
           <div className="min-w-0 leading-tight">
-            <p className="truncate text-sm font-bold sm:text-base">Sistem Informasi Akomodasi</p>
-            <p className="truncate text-[11px] opacity-75">ASRAMA HAJI JAKARTA</p>
+            <p className="truncate text-sm font-bold sm:text-base">SI - MAS</p>
+            <p className="truncate text-[11px] opacity-75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5 sm:ml-auto sm:gap-1">

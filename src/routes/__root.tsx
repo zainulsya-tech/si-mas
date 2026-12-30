@@ -83,10 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "SIM Asrama Haji Jakarta" },
+      { title: "SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)" },
       { name: "description", content: "Sistem Informasi Manajemen Akomodasi & Reservasi UPT Asrama Haji Jakarta" },
       { name: "author", content: "Kementerian Haji dan Umrah Republik Indonesia" },
-      { property: "og:title", content: "SIM Asrama Haji Jakarta" },
+      { property: "og:title", content: "SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)" },
       { property: "og:description", content: "Sistem Informasi Manajemen Akomodasi & Reservasi UPT Asrama Haji Jakarta" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

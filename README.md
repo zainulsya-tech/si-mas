@@ -1,4 +1,4 @@
-# SI-MAS
+# SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)
 
 Build web mirip 100% full https://sim-asrama-haji.pplx.app/?utm_source=perplexity#/
 
@@ -7,7 +7,7 @@ Login Super Admin: username "Superadmin". Buat akun Superadmin ini secara aman �
 Struktur situs asli yang terlihat (bahasa Indonesia, semua label sama persis):
 
 HALAMAN LOGIN
-- Header: logo, "ASRAMA HAJI JAKARTA" (h1), "SIM - Sistem Informasi Manajemen", "KEMENTERIAN HAJI DAN UMRAH REPUBLIK INDONESIA"
+- Header: logo, "SI - MAS" (h1), "Sistem Informasi Manajemen Asrama Haji Jakarta", "KEMENTERIAN HAJI DAN UMRAH REPUBLIK INDONESIA"
 - "Masuk ke akun petugas" — "Gunakan username / NIP dan kata sandi yang diberikan Administrator."
 - Field "Username / NIP Petugas", "Kata Sandi" (tombol tampilkan kata sandi), checkbox "Ingat sesi saya" — "Sesi dibatasi maksimal 12 jam — aman untuk komputer bersama/kantor.", tombol "Masuk" (saat proses: "Menyinkronkan Data")
 - "Layanan akun": tombol "Daftar Akun" dan "Lupa Password?"; catatan "Pendaftaran akun dan permohonan lupa password akan diverifikasi oleh Administrator."
@@ -15,7 +15,7 @@ HALAMAN LOGIN
 - Footer: "Hak Cipta © 2026 Kementerian Haji dan Umrah Republik Indonesia · Helpdesk 0816243154 · Senin–Jumat, 08.00–16.00 WIB · v2.0.0"
 
 LAYOUT SETELAH LOGIN
-- Header: "Sistem Informasi Akomodasi" / "ASRAMA HAJI JAKARTA", "Selamat datang, ADMINISTRATOR MANAGEMENT. (Super Admin)", tombol Pemberitahuan (badge 4), Chat operasional, Mode gelap, Profil | Keluar
+- Header: "SI - MAS" / "Sistem Informasi Manajemen Asrama Haji Jakarta", "Selamat datang, ADMINISTRATOR MANAGEMENT. (Super Admin)", tombol Pemberitahuan (badge 4), Chat operasional, Mode gelap, Profil | Keluar
 - Menu utama horizontal: Dasbor, Reservasi (dropdown), Master Data, Laporan, Pemeliharaan (dropdown), Inventaris, Administrasi (dropdown), Bantuan
 - Baris breadcrumb (mis. "Reservasi › Buat Reservasi") + "Semua gedung · WIB"
 - Dropdown Reservasi: Buat Reservasi (Form reservasi: data pemesan di kiri, fasilitas per tab di kanan), Daftar Reservasi (Semua reservasi, check-in, pelunasan, dan check-out), Denah & Ketersediaan (Status kamar per gedung, lantai, dan kalender)

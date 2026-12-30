@@ -455,7 +455,7 @@ export function grandTotal(subtotal: number, discount: number): number {
 
 /** Head tags for a signed-in screen. */
 export function pageHead(title: string, description: string) {
-  const full = `${title} — SIM Asrama Haji Jakarta`;
+  const full = `${title} — SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)`;
   return {
     meta: [
       { title: full },

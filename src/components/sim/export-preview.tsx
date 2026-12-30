@@ -307,7 +307,7 @@ export function ExportPreviewProvider({ children }: { children: ReactNode }) {
   const sheet = state?.sheet ?? null;
   const totalRows = sheet ? sheet.sections.reduce((n, s) => n + s.rows.length, 0) : 0;
   const footerText = sheet
-    ? [sheet.title, sheet.doc, `Dicetak ${fmtDateTimeWIB(state?.printedAt)}`, "SIM Asrama Haji Jakarta"].filter(Boolean).join(" · ")
+    ? [sheet.title, sheet.doc, `Dicetak ${fmtDateTimeWIB(state?.printedAt)}`, "SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)"].filter(Boolean).join(" · ")
     : "";
   const pageCss =
     state?.kind === "pdf" && sheet

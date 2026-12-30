@@ -1,4 +1,4 @@
-# Pekerjaan SIM Asrama Haji
+# Pekerjaan SI - MAS
 
 - [x] Dasar aplikasi, data awal, Dasbor, dan akun Superadmin.
 - [x] Reservasi: buat, daftar, pembayaran, check-in/out, denah ketersediaan.

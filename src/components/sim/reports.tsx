@@ -476,7 +476,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         { title: "5. Pemeliharaan & Perbaikan", headers: ["Kode", "Unit", "Urgensi", "Uraian", "Status", "Teknisi"], rows: maintRows },
         { title: "6. Status Fasilitas", headers: ["Kode", "Nama", "Gedung", "Status"], rows: facRows },
       ],
-      closing: "Demikian berita acara ini dibuat dengan sebenarnya berdasarkan data SIM Asrama Haji Jakarta yang tercatat dalam audit trail, untuk dipergunakan sebagaimana mestinya.",
+      closing: "Demikian berita acara ini dibuat dengan sebenarnya berdasarkan data SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta) yang tercatat dalam audit trail, untuk dipergunakan sebagaimana mestinya.",
       signatures: sign3(D),
     };
   };

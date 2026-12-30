@@ -18,7 +18,7 @@ type Doc = {
 export const Route = createFileRoute("/verifikasi")({
   head: () => ({
     meta: [
-      { title: "Verifikasi Invoice / Kwitansi — SIM Asrama Haji Jakarta" },
+      { title: "Verifikasi Invoice / Kwitansi — SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)" },
       {
         name: "description",
         content: "Periksa keaslian nomor invoice atau kwitansi yang diterbitkan Asrama Haji Jakarta.",
