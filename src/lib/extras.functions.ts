@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHECKLIST_KINDS, type ChecklistLists } from "./daily-cleaning";
 import type { FacilityRates } from "./facility-rates";
+import { reservationGuestSchema, reservationLineSchema } from "./reservation-input";
 import {
   applyInventoryOp,
   getInventoryDocs,
@@ -218,8 +219,8 @@ export const reservationUpdate = createServerFn({ method: "POST" })
     z
       .object({
         id: z.string().min(8).max(64),
-        guest: z.record(z.string(), z.unknown()),
-        items: z.array(z.record(z.string(), z.unknown())).min(1).max(500),
+        guest: reservationGuestSchema,
+        items: z.array(reservationLineSchema).min(1).max(500),
         base: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])).optional(),
       })
       .parse(d),

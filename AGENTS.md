@@ -31,3 +31,4 @@ use the editor.
 
 - Enforce operational permissions in Lovable Cloud RLS through `has_permission`; keep its defaults aligned with `DEFAULT_PERMS` so hidden controls cannot bypass division permissions.
 - Admin user mutations use authenticated server functions and server-only helpers; profile self-edits must not change account identity, activation, or building placement.
+- Reservation money (`paid`, `subtotal`, `total`, line `price`/`nights`/`total`) and author display names are set by database triggers; app code sends them only as hints and never relies on its own values, so a crafted request cannot change a bill.

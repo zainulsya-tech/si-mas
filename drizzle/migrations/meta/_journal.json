@@ -64,6 +64,20 @@
       "when": 1798256830716,
       "tag": "0008_restrict_overbroad_read_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798618469332,
+      "tag": "0009_harden_selected_security_findings",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798618552790,
+      "tag": "0010_price_lines_for_server_writes",
+      "breakpoints": true
     }
   ]
 }

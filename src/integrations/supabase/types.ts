@@ -263,6 +263,7 @@ export type Database = {
           kind: string
           name: string
           rate: number
+          status: string
         }
         ComputedFields: never
         Insert: {
@@ -274,6 +275,7 @@ export type Database = {
           kind: string
           name: string
           rate?: number
+          status?: string
         }
         Update: {
           active?: boolean
@@ -284,6 +286,7 @@ export type Database = {
           kind?: string
           name?: string
           rate?: number
+          status?: string
         }
         Relationships: [
           {
@@ -508,6 +511,7 @@ export type Database = {
           nip: string | null
           phone: string | null
           username: string
+          zone_code: string | null
         }
         ComputedFields: never
         Insert: {
@@ -519,6 +523,7 @@ export type Database = {
           nip?: string | null
           phone?: string | null
           username: string
+          zone_code?: string | null
         }
         Update: {
           active?: boolean
@@ -529,6 +534,7 @@ export type Database = {
           nip?: string | null
           phone?: string | null
           username?: string
+          zone_code?: string | null
         }
         Relationships: []
       }
@@ -711,18 +717,18 @@ export type Database = {
         Row: {
           allowed: boolean
           perm: string
-          role: Database["public"]["Enums"]["app_role"]
+          role: string
         }
         ComputedFields: never
         Insert: {
           allowed: boolean
           perm: string
-          role: Database["public"]["Enums"]["app_role"]
+          role: string
         }
         Update: {
           allowed?: boolean
           perm?: string
-          role?: Database["public"]["Enums"]["app_role"]
+          role?: string
         }
         Relationships: []
       }
@@ -844,18 +850,18 @@ export type Database = {
       }
       user_active_roles: {
         Row: {
-          role: Database["public"]["Enums"]["app_role"]
+          role: string
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
-          role: Database["public"]["Enums"]["app_role"]
+          role: string
           updated_at?: string
           user_id: string
         }
         Update: {
-          role?: Database["public"]["Enums"]["app_role"]
+          role?: string
           updated_at?: string
           user_id?: string
         }
@@ -864,18 +870,18 @@ export type Database = {
       user_roles: {
         Row: {
           id: string
-          role: Database["public"]["Enums"]["app_role"]
+          role: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           id?: string
-          role: Database["public"]["Enums"]["app_role"]
+          role: string
           user_id: string
         }
         Update: {
           id?: string
-          role?: Database["public"]["Enums"]["app_role"]
+          role?: string
           user_id?: string
         }
         Relationships: []
@@ -935,6 +941,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      active_role_key: { Args: { _user_id: string }; Returns: string }
       active_role_of: {
         Args: { _user_id: string }
         Returns: Database["public"]["Enums"]["app_role"]
@@ -965,10 +972,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
-      set_active_role: {
-        Args: { _role: Database["public"]["Enums"]["app_role"] }
-        Returns: boolean
-      }
+      set_active_role: { Args: { _role: string }; Returns: boolean }
       verify_document: {
         Args: { _code: string }
         Returns: {
