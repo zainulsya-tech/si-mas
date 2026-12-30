@@ -193,12 +193,23 @@ export function LoginPage() {
             </div>
           </div>
           <div className="relative z-10 py-6">
-            <h2 className="text-xl font-bold leading-snug tracking-tight">Layanan asrama haji dalam satu sistem.</h2>
-            <ul className="mt-4 space-y-2.5 text-sm text-paper/80">
-              <li className="flex items-center gap-2.5"><BedDouble className="h-4 w-4 shrink-0 text-gold-soft" /> Reservasi kamar dan aula</li>
-              <li className="flex items-center gap-2.5"><ClipboardCheck className="h-4 w-4 shrink-0 text-gold-soft" /> Kebersihan dan pemeliharaan</li>
-              <li className="flex items-center gap-2.5"><ShieldCheck className="h-4 w-4 shrink-0 text-gold-soft" /> Keuangan dan hak akses</li>
-            </ul>
+            <span className="inline-block rounded-full border border-gold-soft/40 bg-paper/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gold-soft">Layanan Terpadu</span>
+            <h2 className="mt-3 text-xl font-bold leading-snug tracking-tight">Layanan asrama haji dalam satu sistem.</h2>
+            <div className="mt-4 grid gap-2.5">
+              {[
+                { icon: BedDouble, title: "Reservasi & Hunian", text: "Kamar, aula, ruang rapat, dan lapangan manasik." },
+                { icon: ClipboardCheck, title: "Operasional Harian", text: "Kebersihan, QC, pemeliharaan, dan inventaris." },
+                { icon: ShieldCheck, title: "Keuangan & Hak Akses", text: "Kwitansi, laporan, dan izin tiap peran." },
+              ].map((f) => (
+                <div key={f.title} className="flex items-center gap-3 rounded-xl border border-paper/10 bg-paper/[0.07] px-3.5 py-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold/20 text-gold-soft"><f.icon className="h-4 w-4" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold leading-tight">{f.title}</span>
+                    <span className="block text-xs leading-snug text-paper/70">{f.text}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>
           <p className="relative z-10 text-[11px] leading-relaxed text-paper/60">Sistem internal resmi Asrama Haji Jakarta.</p>
         </aside>
