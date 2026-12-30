@@ -527,18 +527,20 @@ export async function replaceReservation(
     const { data: existing } = await db.from("reservations").select("id").eq("id", id).maybeSingle();
     return { ok: false, error: existing ? STALE_DATA_ERROR : "Reservasi tidak ditemukan." };
   }
-  // Keep the old lines so a failed insert can put them back.
-  const { data: oldItems } = await db.from("reservation_items").select("*").eq("reservation_id", id);
-  const del = await db.from("reservation_items").delete().eq("reservation_id", id);
-  if (del.error) return { ok: false, error: "Rincian unit lama gagal diperbarui." };
+  // Add the new lines first, then remove the old ones, so the database can keep prices already agreed for a unit.
+  const { data: oldItems } = await db.from("reservation_items").select("id").eq("reservation_id", id);
+  const oldIds = ((oldItems ?? []) as { id: string }[]).map((x) => x.id);
   const lines = items.map((x) => ({ ...x, reservation_id: id }));
-  const ins = await db.from("reservation_items").insert(lines as never);
-  if (ins.error) {
-    const restored = (oldItems ?? []).length
-      ? await db.from("reservation_items").insert(oldItems as never)
-      : { error: null };
-    if (restored.error) return { ok: false, error: "Rincian unit gagal disimpan dan data lama gagal dikembalikan. Periksa reservasi." };
-    return { ok: false, error: "Rincian unit gagal disimpan. Rincian lama dikembalikan." };
+  const ins = await db.from("reservation_items").insert(lines as never).select("id");
+  if (ins.error) return { ok: false, error: "Rincian unit gagal disimpan. Rincian lama dipertahankan." };
+  if (oldIds.length) {
+    const del = await db.from("reservation_items").delete().in("id", oldIds);
+    if (del.error) {
+      const newIds = ((ins.data ?? []) as { id: string }[]).map((x) => x.id);
+      const undo = newIds.length ? await db.from("reservation_items").delete().in("id", newIds) : { error: null };
+      if (undo.error) return { ok: false, error: "Rincian unit lama gagal diganti. Periksa reservasi." };
+      return { ok: false, error: "Rincian unit lama gagal diganti. Rincian lama dipertahankan." };
+    }
   }
   return { ok: true };
 }

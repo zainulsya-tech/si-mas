@@ -19,6 +19,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { APP_VERSION, DEPT, ROLE_KEYS, roleLabel, usernameToEmail, type RoleKey } from "@/lib/sim";
 import { activeRoleKey } from "@/hooks/use-me";
 import { setActiveRole } from "@/lib/role.functions";
+import { signInWithNip } from "@/lib/login.functions";
 import { audit, db } from "@/lib/db";
 import { Field, SelectBox } from "./kit";
 
@@ -37,6 +38,7 @@ export function LoginPage() {
   const [rolePick, setRolePick] = useState<{ userId: string; roles: RoleKey[] } | null>(null);
   const cardRef = useRef<HTMLElement>(null);
   const saveActiveRole = useServerFn(setActiveRole);
+  const nipSignIn = useServerFn(signInWithNip);
   const contentRef = useRef<HTMLDivElement>(null);
 
   // Fit the card on every screen height: shrink it slightly when the content is taller than the viewport.
@@ -82,11 +84,20 @@ export function LoginPage() {
       return;
     }
     setBusy(true);
-    const identity = await supabase.rpc("login_identity", { _identifier: username });
-    const { data, error: err } = await supabase.auth.signInWithPassword({
-      email: identity.data ?? usernameToEmail(username),
-      password,
-    });
+    // Username sign-in goes straight to the auth service; a NIP is resolved on the server without revealing the username.
+    let { data, error: err } = await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password });
+    if (err || !data.user) {
+      try {
+        const alt = await nipSignIn({ data: { identifier: username.trim(), password } });
+        if (alt.ok) {
+          const set = await supabase.auth.setSession({ access_token: alt.accessToken, refresh_token: alt.refreshToken });
+          data = { user: set.data.user, session: set.data.session } as typeof data;
+          err = set.error;
+        }
+      } catch {
+        // Keep the original sign-in error.
+      }
+    }
     if (err || !data.user) {
       setBusy(false);
       setError("Nama pengguna atau kata sandi salah, atau akun belum diaktifkan Administrator.");

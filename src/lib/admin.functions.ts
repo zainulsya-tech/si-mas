@@ -4,7 +4,6 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   createStaffUser,
   deleteStaffUser,
-  ensureSuperAdmin,
   listUserMeta,
   rolesOf,
   revokeStaffSessions,
@@ -20,12 +19,6 @@ const optional = (max: number) =>
   text(max)
     .optional()
     .transform((v) => (v ? v : undefined));
-
-/** One-time setup: creates the Super Admin account when none exists yet. Safe to call repeatedly. */
-export const bootstrapSuperAdmin = createServerFn({ method: "POST" }).handler(async () => {
-  const res = await ensureSuperAdmin();
-  return { created: res.created, ready: !res.error };
-});
 
 type Caller = { supabase: { rpc: (fn: "has_role" | "is_admin", args: never) => PromiseLike<{ data: unknown }> }; userId: string };
 

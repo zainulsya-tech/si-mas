@@ -637,29 +637,9 @@ function PaymentDialog({ reservation, onClose, onSaved }: { reservation: Row | n
     if (!reservation || Number(amount) <= 0) return toast.error("Jumlah pembayaran harus lebih dari nol.");
     setBusy(true);
     const amt = Number(amount);
-    // Add the payment to `paid` with compare-and-swap retries so two officers paying at once do not overwrite each other.
-    let applied = false;
-    for (let i = 0; i < 6 && !applied; i++) {
-      const cur = await db("reservations").select("paid, status").eq("id", reservation.id).maybeSingle();
-      if (cur.error || !cur.data) break;
-      if (cur.data.status === "BATAL") { setBusy(false); return toast.error("Reservasi sudah dibatalkan. Pembayaran ditolak."); }
-      const before = cur.data.paid;
-      const up = await db("reservations").update({ paid: Number(before) + amt }).eq("id", reservation.id).eq("paid", before).select("id");
-      if (up.error) break;
-      if ((up.data ?? []).length > 0) applied = true;
-    }
-    if (!applied) { setBusy(false); return toast.error(STALE_MSG); }
+    // The database adds every receipt to the paid amount, so only the receipt is saved here.
     const { data, error } = await db("payments").insert({ reservation_id: reservation.id, amount: amt, method, paid_at: paidAt, note: note || null, created_by: me?.id ?? null }).select("receipt_no").single();
-    if (error) {
-      // Put the paid amount back when the receipt could not be saved.
-      for (let i = 0; i < 6; i++) {
-        const cur = await db("reservations").select("paid").eq("id", reservation.id).maybeSingle();
-        if (cur.error || !cur.data) break;
-        const back = await db("reservations").update({ paid: Math.max(0, Number(cur.data.paid) - amt) }).eq("id", reservation.id).eq("paid", cur.data.paid).select("id");
-        if (back.error || (back.data ?? []).length > 0) break;
-      }
-      setBusy(false); return toast.error("Pembayaran gagal disimpan.");
-    }
+    if (error) { setBusy(false); return toast.error(String(error.message ?? "").includes("dibatalkan") ? "Reservasi sudah dibatalkan. Pembayaran ditolak." : "Pembayaran gagal disimpan."); }
     await audit("BAYAR", "Kwitansi", `${data.receipt_no} · ${rupiah(amt)}`); setBusy(false); toast.success(`Kwitansi ${data.receipt_no} tersimpan.`); setAmount(""); setNote(""); onSaved(); return;
   };
   return <Dialog open={!!reservation} onOpenChange={(o) => !o && onClose()}><DialogContent><DialogHeader><DialogTitle>Pembayaran {reservation?.code}</DialogTitle><DialogDescription>Sisa tagihan {rupiah(due)}</DialogDescription></DialogHeader><div className="grid grid-cols-1 gap-3"><Field label="Jumlah" required><Input aria-label="Jumlah pembayaran" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(due)} /></Field><Field label="Metode"><SelectBox label="Metode" value={method} onChange={setMethod} options={refs.pay_methods} /></Field><Field label="Tanggal Bayar"><Input aria-label="Tanggal Bayar" type="date" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} /></Field><Field label="Keterangan"><Textarea aria-label="Keterangan pembayaran" value={note} onChange={(e) => setNote(e.target.value)} /></Field><Button variant="outline" onClick={() => setAmount(String(due))}>Isi pelunasan</Button></div><DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={() => void save()} disabled={busy}>{busy ? "Menyimpan…" : "Simpan pembayaran"}</Button></DialogFooter></DialogContent></Dialog>;
