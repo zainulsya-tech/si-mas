@@ -35,6 +35,7 @@ export function KebersihanPage() {
   const date = search.date && /^\d{4}-\d{2}-\d{2}$/.test(search.date) ? search.date : today;
   const isToday = date === today;
   const lock = me?.buildingCode ?? "";
+  const lockZone = me?.zoneCode ?? "";
   const canClean = !!me?.can("hk.clean");
   const canWork = canClean && isToday;
   const [pickedBuilding, setPickedBuilding] = useState("");
@@ -48,15 +49,20 @@ export function KebersihanPage() {
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
 
   const q = useQuery({
-    queryKey: ["kebersihan", date, lock || "ALL"],
+    queryKey: ["kebersihan", date, lock || "ALL", lockZone || "ALL"],
     enabled: me !== undefined,
     queryFn: async () => {
-      let bq = db("buildings").select("id,code,name,floors").order("code");
+      let bq = db("buildings").select("id,code,name,floors,zones(code)").order("code");
       if (lock) bq = bq.eq("code", lock);
-      const buildings = (await fetchAll(() => bq)) as Row[];
-      let tq = db("daily_cleaning_tasks").select("*").eq("task_date", date).order("unit_code").order("id");
-      if (lock) tq = tq.eq("building_code", lock);
-      const tasks = (await fetchAll(() => tq)) as Row[];
+      let buildings = (await fetchAll(() => bq)) as Row[];
+      if (lockZone) buildings = buildings.filter((b) => b.zones?.code === lockZone);
+      let tasks: Row[] = [];
+      if (!lockZone || buildings.length) {
+        let tq = db("daily_cleaning_tasks").select("*").eq("task_date", date).order("unit_code").order("id");
+        if (lock) tq = tq.eq("building_code", lock);
+        else if (lockZone) tq = tq.in("building_code", buildings.map((b) => String(b.code)));
+        tasks = (await fetchAll(() => tq)) as Row[];
+      }
       const buildingIds = buildings.map((b) => b.id);
       const rooms = buildingIds.length
         ? ((await fetchAll(() =>

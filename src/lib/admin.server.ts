@@ -7,11 +7,18 @@ export type UserInput = {
   nip?: string | undefined;
   phone?: string | undefined;
   buildingCode?: string | undefined;
+  zoneCode?: string | undefined;
   roles: RoleKey[];
   userType?: string | undefined;
   mustChangePassword?: boolean | undefined;
   password: string;
 };
+
+type UntypedTable = {
+  insert: (v: Record<string, unknown>) => Promise<{ error: { message?: string } | null }>;
+  update: (v: Record<string, unknown>) => { eq: (c: string, v: string) => Promise<{ error: { message?: string } | null }> };
+};
+const profilesTable = () => supabaseAdmin.from("profiles") as unknown as UntypedTable;
 
 export async function createStaffUser(input: UserInput): Promise<{ ok: boolean; error?: string }> {
   const username = input.username.trim().toLowerCase();
@@ -36,13 +43,14 @@ export async function createStaffUser(input: UserInput): Promise<{ ok: boolean; 
     return { ok: false, error: error?.message ?? "Gagal membuat akun." };
   }
   const id = data.user.id;
-  const { error: pErr } = await supabaseAdmin.from("profiles").insert({
+  const { error: pErr } = await profilesTable().insert({
     id,
     username,
     full_name: input.fullName,
     nip: input.nip ?? null,
     phone: input.phone ?? null,
     building_code: input.buildingCode ?? null,
+    zone_code: input.zoneCode ?? null,
   });
   const { error: rErr } = await supabaseAdmin
     .from("user_roles")
@@ -84,6 +92,7 @@ export type UserPatch = {
   nip?: string | undefined;
   phone?: string | undefined;
   buildingCode?: string | undefined;
+  zoneCode?: string | undefined;
   roles: RoleKey[];
   userType?: string | undefined;
   mustChangePassword?: boolean | undefined;
@@ -92,13 +101,13 @@ export type UserPatch = {
 };
 
 export async function updateStaffUser(p: UserPatch): Promise<{ ok: boolean; error?: string }> {
-  const { error } = await supabaseAdmin
-    .from("profiles")
+  const { error } = await profilesTable()
     .update({
       full_name: p.fullName,
       nip: p.nip ?? null,
       phone: p.phone ?? null,
       building_code: p.buildingCode ?? null,
+      zone_code: p.zoneCode ?? null,
       active: p.active,
     })
     .eq("id", p.userId);

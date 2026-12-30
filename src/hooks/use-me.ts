@@ -10,6 +10,7 @@ export type Me = {
   nip: string | null;
   phone: string | null;
   buildingCode: string | null;
+  zoneCode: string | null;
   role: RoleKey | null;
   roleLabel: string;
   roles: RoleKey[];
@@ -70,6 +71,7 @@ async function loadMe(): Promise<Me | null> {
     nip: p.data?.nip ?? null,
     phone: p.data?.phone ?? null,
     buildingCode: p.data?.building_code ?? null,
+    zoneCode: ((p.data as Record<string, unknown> | null)?.["zone_code"] as string | null | undefined) ?? null,
     role,
     roleLabel: roleLabel(role),
     roles,

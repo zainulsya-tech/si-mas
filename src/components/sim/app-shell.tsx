@@ -243,7 +243,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <div className="no-print flex h-9 shrink-0 items-center justify-between gap-3 border-b bg-muted/40 px-3 text-xs sm:px-4">
         <span className="truncate font-medium text-foreground/80">{crumb}</span>
-        <span className="hidden text-muted-foreground sm:inline">{me?.buildingCode ? `Gedung ${me.buildingCode}` : "Semua gedung"} · WIB</span>
+        <span className="hidden text-muted-foreground sm:inline">{me?.buildingCode ? `Gedung ${me.buildingCode}` : me?.zoneCode ? `Zona ${me.zoneCode}` : "Semua gedung"} · WIB</span>
       </div>
 
       <main className="flex-1">

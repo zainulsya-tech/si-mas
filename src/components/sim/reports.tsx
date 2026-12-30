@@ -117,7 +117,9 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
   const raw = search.report || defaultReport || "Laporan Reservasi";
   const active = ALIAS[raw] ?? raw;
   const cfg = cfgOf(active);
-  const [building, setBuilding] = useState("ALL");
+  const lockedBuilding = me?.buildingCode ?? "";
+  const lockedZone = me?.zoneCode ?? "";
+  const [buildingPick, setBuilding] = useState("ALL");
   const [status, setStatus] = useState("ALL");
   const setActive = (report: string) => { setBuilding("ALL"); setStatus("ALL"); void navigate({ to: "/laporan", search: { report } }); };
   const [from, setFrom] = useState(`${month}-01`);
@@ -151,12 +153,21 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
     },
   });
   const buildings = useMemo(
-    () => [...new Map((q.data?.rooms ?? []).map((r) => [r.buildings?.code, r.buildings?.name])).entries()].filter(([code]) => !!code),
-    [q.data?.rooms],
+    () => [...new Map((q.data?.rooms ?? []).map((r) => [r.buildings?.code, r.buildings])).entries()]
+      .filter(([code]) => !!code)
+      .filter(([, b]) => !lockedZone || b?.zones?.code === lockedZone)
+      .map(([code, b]) => [String(code), String(b?.name ?? code)] as [string, string]),
+    [q.data?.rooms, lockedZone],
   );
+  const building = lockedBuilding || (buildings.some(([c]) => c === buildingPick) ? buildingPick : "ALL");
 
   const result = useMemo(() => {
-    const byBuilding = (r: Row) => building === "ALL" || r.building_code === building;
+    const zoneCodes = new Set(buildings.map(([c]) => c));
+    const byBuilding = (r: Row) => lockedBuilding
+      ? r.building_code === lockedBuilding
+      : lockedZone
+        ? (building === "ALL" ? zoneCodes.has(String(r.building_code ?? "")) : r.building_code === building)
+        : (building === "ALL" || r.building_code === building);
     if (active === "Riwayat Status Unit") {
       const rows = q.data?.history ?? [];
       return { rows, cols: [{ key: "created_at", header: "Waktu", render: (r: Row) => fmtDateTimeWIB(r.created_at) }, { key: "actor_name", header: "Petugas" }, { key: "entity", header: "Modul" }, { key: "action", header: "Tindakan" }, { key: "detail", header: "Rincian" }] as Col[], headers: ["Waktu", "Petugas", "Modul", "Tindakan", "Rincian"], values: (r: Row) => [r.created_at, r.actor_name ?? "", r.entity ?? "", r.action ?? "", r.detail ?? ""] };
@@ -286,7 +297,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
       ? [...baseCols.slice(0, -1), { key: "discount", header: "Potongan", render: (r: Row) => money(r, "discount") }, { key: "due", header: "Piutang", render: (r: Row) => money(r, "due") }, baseCols.at(-1)!]
       : baseCols;
     return { rows, cols, headers: ["No. Reservasi", "Tanggal", "Pelanggan", "Kategori", "Total", "Dibayar", "Potongan/Piutang", "Status"], values: (r: Row) => [r.code, r.reserved_at, r.guest_name, CATEGORY[r.category] ?? r.category, r.total, r.paid, active === "Laporan Piutang & Potongan" ? r.due : r.discount, RES_STATUS[r.status] ?? r.status] };
-  }, [active, q.data, applied.to, building, status]);
+  }, [active, q.data, applied.to, building, status, buildings, lockedBuilding, lockedZone]);
 
   const totalValue = ["Laporan Keuangan", "Buku Besar"].includes(active)
     ? result.rows.reduce((s: number, r: Row) => s + Number(r.amount), 0)
@@ -538,7 +549,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
           <div className="no-print flex flex-wrap items-end gap-3">
             <Field label="Tanggal dari" className="w-full sm:w-auto"><Input aria-label="Tanggal dari" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
             <Field label="Tanggal sampai" className="w-full sm:w-auto"><Input aria-label="Tanggal sampai" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></Field>
-            {cfg.building && <Field label="Gedung" className="w-full sm:w-52"><SelectBox label="Gedung" value={building} onChange={setBuilding} options={[{ value: "ALL", label: "Semua gedung" }, ...buildings.map(([code, name]) => ({ value: String(code), label: String(name) }))]} /></Field>}
+            {cfg.building && <Field label="Gedung" className="w-full sm:w-52"><SelectBox label="Gedung" value={building} onChange={setBuilding} disabled={!!lockedBuilding} options={[{ value: "ALL", label: lockedZone ? "Semua gedung di zona" : "Semua gedung" }, ...buildings.map(([code, name]) => ({ value: String(code), label: String(name) })), ...(lockedBuilding && !buildings.some(([c]) => c === lockedBuilding) ? [{ value: lockedBuilding, label: lockedBuilding }] : [])]} /></Field>}
             {cfg.status && <Field label="Status" className="w-full sm:w-52"><SelectBox label="Status" value={status} onChange={setStatus} options={[{ value: "ALL", label: "Semua status" }, ...Object.entries(RES_STATUS).map(([value, label]) => ({ value, label }))]} /></Field>}
             <Button onClick={() => { if (!from || !to || from > to) { toast.error("Pilih rentang tanggal yang benar."); return; } setApplied({ from, to }); }}><RefreshCw /> Muat</Button>
           </div>
