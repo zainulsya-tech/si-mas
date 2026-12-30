@@ -69,56 +69,30 @@ $$;
 revoke execute on function public.set_active_role(text) from public, anon;
 grant execute on function public.set_active_role(text) to authenticated, service_role;
 
--- 4) Izin dan peran aktif membaca nama peran kustom.
-create or replace function public.has_permission(_perm text) returns boolean language sql stable security definer set search_path = public as $fn$
- SELECT EXISTS (SELECT 1 FROM public.user_roles r JOIN public.profiles p ON p.id=r.user_id WHERE r.user_id=auth.uid() AND p.active=true AND r.role=public.active_role_key(auth.uid()) AND (r.role='SUPER_ADMIN' OR (_perm <> ALL(ARRAY['reservation.delete','rbac.manage']) AND COALESCE((SELECT o.allowed FROM public.role_permissions o WHERE o.role=r.role AND o.perm=_perm), ('{"SUPER_ADMIN":["dashboard.view","reservation.view","reservation.create","reservation.update","reservation.cancel","reservation.delete","reservation.export","reservation.checkin","reservation.checkout","checkout.override","clearance.request","clearance.inspect","clearance.fine","payment.create","payment.void","payment.export","ledger.view","report.finance","master.view","master.edit","master.delete","hk.view","hk.clean","qc.inspect","maint.view","maint.report","maint.assign","maint.work","inventory.view","inventory.edit","inventory.delete","news.manage","report.ops","report.export","users.view","users.manage","settings.manage","audit.view","sessions.manage","rbac.manage","chat.use"],"ADMIN":["dashboard.view","reservation.view","reservation.create","reservation.update","reservation.cancel","reservation.export","reservation.checkin","reservation.checkout","checkout.override","clearance.request","clearance.inspect","clearance.fine","payment.create","payment.void","payment.export","ledger.view","report.finance","master.view","master.edit","master.delete","hk.view","hk.clean","qc.inspect","maint.view","maint.report","maint.assign","maint.work","inventory.view","inventory.edit","inventory.delete","news.manage","report.ops","report.export","users.view","users.manage","settings.manage","audit.view","sessions.manage","chat.use"],"MANAGER_ZONA":["dashboard.view","chat.use","reservation.view","master.view","clearance.request","clearance.inspect","clearance.fine","report.finance","hk.view","hk.clean","qc.inspect","maint.view","maint.report","maint.assign","maint.work","inventory.view","report.ops","report.export","reservation.export","news.manage"],"ASISTEN_MANAGER":["dashboard.view","chat.use","reservation.view","master.view","clearance.request","clearance.inspect","clearance.fine","hk.view","hk.clean","maint.view","maint.report","maint.assign","maint.work","inventory.view","report.ops"],"KOORD_RESEPSIONIS":["dashboard.view","chat.use","reservation.view","master.view","reservation.create","reservation.update","reservation.cancel","reservation.export","reservation.checkin","reservation.checkout","clearance.request","maint.report","report.ops","news.manage"],"KOORD_KEUANGAN":["dashboard.view","chat.use","reservation.view","master.view","payment.create","payment.void","payment.export","ledger.view","report.finance","report.ops","report.export","checkout.override"],"KOORD_QC":["dashboard.view","chat.use","reservation.view","master.view","clearance.request","clearance.inspect","clearance.fine","hk.view","qc.inspect","maint.view","report.ops"],"KOORD_TEKNISI":["dashboard.view","chat.use","reservation.view","master.view","maint.view","maint.report","maint.assign","maint.work","inventory.view","inventory.edit","inventory.delete","report.ops"],"RESEPSIONIS":["dashboard.view","chat.use","reservation.view","master.view","reservation.create","reservation.update","reservation.cancel","reservation.checkin","reservation.checkout","clearance.request","maint.report"],"BENDAHARA":["dashboard.view","chat.use","reservation.view","master.view","payment.create","payment.export","ledger.view","report.finance"],"STAFF_KEUANGAN":["dashboard.view","chat.use","reservation.view","master.view","payment.export","ledger.view","report.finance"],"QC":["dashboard.view","chat.use","reservation.view","master.view","qc.inspect","hk.view","clearance.inspect","maint.view"],"TEKNISI":["dashboard.view","chat.use","reservation.view","master.view","maint.view","maint.work","maint.report","inventory.view"],"PETUGAS_GEDUNG":["dashboard.view","chat.use","reservation.view","master.view","hk.view","hk.clean","maint.view","maint.report"]}'::jsonb -> r.role::text) ? _perm))))
-$fn$;
-revoke execute on function public.has_permission(text) from public, anon;
-grant execute on function public.has_permission(text) to authenticated, service_role;
+-- 4) Sesuaikan fungsi izin yang sudah ada tanpa menulis ulang daftar izin bawaan.
+do $do$
+declare def text;
+begin
+  def := pg_get_functiondef('public.has_permission(text)'::regprocedure);
+  def := replace(def, 'active_role_of(', 'active_role_key(');
+  execute def;
 
-create or replace function public.has_role(_user_id uuid, _role public.app_role)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1
-    from public.user_roles ur
-    join public.profiles p on p.id = ur.user_id
-    where ur.user_id = _user_id
-      and ur.role = _role::text
-      and p.active = true
-      and ur.role = public.active_role_key(_user_id)
-  )
-$$;
-revoke execute on function public.has_role(uuid, public.app_role) from public, anon;
-grant execute on function public.has_role(uuid, public.app_role) to authenticated, service_role;
+  def := pg_get_functiondef('public.has_role(uuid, public.app_role)'::regprocedure);
+  def := replace(def, 'ur.role = _role', 'ur.role = _role::text');
+  def := replace(def, 'active_role_of(', 'active_role_key(');
+  execute def;
 
-create or replace function public.is_admin(_user_id uuid)
-returns boolean language sql stable security definer set search_path = public as $$
-  select exists (
-    select 1
-    from public.user_roles ur
-    join public.profiles p on p.id = ur.user_id
-    where ur.user_id = _user_id
-      and ur.role in ('SUPER_ADMIN', 'ADMIN')
-      and p.active = true
-      and ur.role = public.active_role_key(_user_id)
-  )
-$$;
-revoke execute on function public.is_admin(uuid) from public, anon;
-grant execute on function public.is_admin(uuid) to authenticated, service_role;
+  def := pg_get_functiondef('public.is_admin(uuid)'::regprocedure);
+  def := replace(def, 'active_role_of(', 'active_role_key(');
+  execute def;
 
-create or replace function public.admin_session_has_aal2()
-returns boolean language sql stable security definer set search_path = public
-as $$
-  select not exists (
-    select 1 from public.user_roles r
-    where r.user_id = (select auth.uid())
-      and r.role in ('SUPER_ADMIN', 'ADMIN')
-  ) or (select auth.jwt() ->> 'aal') = 'aal2'
-$$;
-revoke execute on function public.admin_session_has_aal2() from public, anon;
-grant execute on function public.admin_session_has_aal2() to authenticated, service_role;
+  def := pg_get_functiondef('public.admin_session_has_aal2()'::regprocedure);
+  def := replace(def, '''SUPER_ADMIN''::public.app_role', '''SUPER_ADMIN''::text');
+  def := replace(def, '''ADMIN''::public.app_role', '''ADMIN''::text');
+  execute def;
+end $do$;
 
--- Matriks hak akses hanya memperlihatkan izin peran aktif.
+-- 5) Matriks hak akses hanya memperlihatkan izin peran aktif.
 alter policy "read perms" on public.role_permissions
   using ((role = public.active_role_key((select auth.uid()))) or (select public.has_permission('rbac.manage')));
 
