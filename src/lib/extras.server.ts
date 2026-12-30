@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { DEFAULT_ROLE_LIST, ID_TYPES, PAY_METHOD } from "./sim";
 import { normalizeChecklists, type ChecklistLists } from "./daily-cleaning";
-import { normalizeFacilityRates, type FacilityRates } from "./facility-rates";
+import { mergeFacilityRates, normalizeFacilityRates, type FacilityRates } from "./facility-rates";
 
 export type RefKind = "pay_methods" | "id_types" | "checklists" | "roles";
 
@@ -291,7 +291,7 @@ export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]
     pay_methods: pay?.length ? pay : defaultRef(PAY_METHOD),
     id_types: id?.length ? id : defaultRef(Object.fromEntries(ID_TYPES.map((x) => [x, x]))),
     checklists: normalizeChecklists(checks),
-    facility_rates: normalizeFacilityRates(facRates),
+    facility_rates: mergeFacilityRates(normalizeFacilityRates(facRates)),
     roles: normalizeRoles(roles),
     revs: { pay_methods: payRev, id_types: idRev, checklists: checksRev, facility_rates: facRatesRev, roles: rolesRev },
   };

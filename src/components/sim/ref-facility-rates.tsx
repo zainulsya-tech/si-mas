@@ -6,7 +6,6 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
-import { rupiah } from "@/lib/sim";
 import { facilityRateSave, refGet } from "@/lib/extras.functions";
 import { facilityRateOf, isMeetingKind, normalizeFacilityRates, type FacilityRateExtra, type FacilityRates } from "@/lib/facility-rates";
 import { useMe } from "@/hooks/use-me";
@@ -26,7 +25,7 @@ const numOrNull = (raw: string): number | null => {
   return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
-/** Tarif 8/12 jam untuk ruang pertemuan dan tarif dewasa/anak untuk lapangan manasik. */
+/** Tarif resmi 8/12 jam untuk ruang pertemuan dan tarif dewasa/anak untuk lapangan manasik. */
 export function FacilityRatesPanel() {
   const { data: me } = useMe();
   const qc = useQueryClient();
@@ -52,7 +51,15 @@ export function FacilityRatesPanel() {
     setDirty(true);
     setRows((p) => ({ ...p, [code]: { ...facilityRateOf(p, code), [key]: numOrNull(raw) } }));
   };
+  const facilities = (facQ.data ?? []) as Row[];
   const save = async () => {
+    const missing = facilities.some((f) => {
+      const x = facilityRateOf(rows, String(f.code ?? ""));
+      if (isMeetingKind(String(f.kind))) return x.rate_8 === null || x.rate_12 === null;
+      if (f.kind === "MANASIK") return x.rate_adult === null || x.rate_child === null;
+      return false;
+    });
+    if (missing) return toast.error("Lengkapi semua tarif sebelum menyimpan.");
     setBusy(true);
     const res = await saveFn({ data: { rates: rows, baseRev: rev } });
     setBusy(false);
@@ -64,17 +71,17 @@ export function FacilityRatesPanel() {
     void qc.invalidateQueries({ queryKey: ["ref-lists"] });
     return;
   };
-  const facilities = (facQ.data ?? []) as Row[];
   return (
     <Panel title="Tarif Aula, Ruang Rapat & Manasik">
       <p className="mb-3 text-sm text-muted-foreground">
-        Tarif khusus per fasilitas. Ruang pertemuan memakai tarif 8 jam dan 12 jam. Lapangan manasik memakai tarif dewasa/umum dan anak/pelajar per orang. Kosongkan isian bila ingin memakai tarif dasar di menu Aula &amp; Fasilitas.
+        Tarif resmi per fasilitas. Ruang pertemuan memakai tarif 8 jam dan 12 jam. Lapangan manasik memakai tarif dewasa/umum dan anak/pelajar per orang. Tarif dapat diubah oleh akun dengan hak akses data master.
       </p>
       <div className="mb-3 flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => void save()} disabled={!canEdit || busy}>
           <Save /> {busy ? "Menyimpan…" : "Simpan"}
         </Button>
         {dirty && <span className="self-center text-xs text-muted-foreground">Ada perubahan belum disimpan.</span>}
+        {!canEdit && <span className="self-center text-xs text-muted-foreground">Akun Anda hanya dapat melihat tarif.</span>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-[13px]">
@@ -83,8 +90,7 @@ export function FacilityRatesPanel() {
               <th className="px-2.5 py-2">Kode</th>
               <th className="px-2.5 py-2">Nama Fasilitas</th>
               <th className="px-2.5 py-2">Jenis</th>
-              <th className="px-2.5 py-2">Tarif Dasar</th>
-              <th className="px-2.5 py-2">Tarif Khusus</th>
+              <th className="px-2.5 py-2">Tarif</th>
             </tr>
           </thead>
           <tbody>
@@ -98,10 +104,10 @@ export function FacilityRatesPanel() {
                     aria-label={`${label} ${code}`}
                     type="number"
                     min={0}
-                    className="h-8 w-32 text-xs"
+                    required
+                    className="h-8 w-36 text-xs"
                     value={x[key] === null || x[key] === undefined ? "" : String(x[key])}
                     disabled={!canEdit}
-                    placeholder="kosong = tarif dasar"
                     onChange={(e) => setVal(code, key, e.target.value)}
                   />
                 </label>
@@ -114,7 +120,6 @@ export function FacilityRatesPanel() {
                     <span className="block text-xs text-muted-foreground">{String((f.buildings as Row | null)?.name ?? "-")}</span>
                   </td>
                   <td className="px-2.5 py-2">{kindLabel[String(f.kind)] ?? String(f.kind)}</td>
-                  <td className="px-2.5 py-2">{rupiah(Number(f.rate ?? 0))}</td>
                   <td className="space-y-1.5 px-2.5 py-2">
                     {isMeetingKind(String(f.kind)) ? (
                       <>
@@ -127,7 +132,7 @@ export function FacilityRatesPanel() {
                         {input("rate_child", "Anak/Pelajar")}
                       </>
                     ) : (
-                      <span className="text-xs text-muted-foreground">Tidak memakai tarif khusus.</span>
+                      <span className="text-xs text-muted-foreground">Tidak memakai tarif.</span>
                     )}
                   </td>
                 </tr>
@@ -135,7 +140,7 @@ export function FacilityRatesPanel() {
             })}
             {!facilities.length && (
               <tr>
-                <td colSpan={5} className="px-3 py-8 text-center text-sm text-muted-foreground">
+                <td colSpan={4} className="px-3 py-8 text-center text-sm text-muted-foreground">
                   {facQ.isLoading ? "Memuat…" : "Belum ada fasilitas aktif."}
                 </td>
               </tr>

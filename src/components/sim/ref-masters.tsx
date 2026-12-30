@@ -306,7 +306,7 @@ export function PeriodPricesPanel() {
   return (
     <Panel title="Harga Layanan per Periode">
       <p className="mb-3 text-sm text-muted-foreground">
-        Harga khusus per layanan/kamar untuk rentang tanggal tertentu (mis. musim haji atau akhir tahun). Harga ini menggantikan tarif dasar saat reservasi dibuat pada tanggal tersebut.
+        Harga khusus per layanan/kamar untuk rentang tanggal tertentu (mis. musim haji atau akhir tahun). Harga ini menggantikan tarif resmi saat reservasi dibuat pada tanggal tersebut.
       </p>
       <div className="mb-3 flex flex-wrap gap-2">
         <Button onClick={() => { setDirty(true); setRows((p) => [...p, blankRow()]); }} disabled={!canEdit}><Plus /> Tambah baris</Button>
@@ -327,7 +327,7 @@ export function PeriodPricesPanel() {
               </tr>
             ))}
             {!rows.length && (
-              <tr><td colSpan={6} className="px-3 py-8 text-center text-sm text-muted-foreground">{q.isLoading ? "Memuat…" : "Belum ada harga khusus. Tarif dasar unit dipakai untuk semua tanggal."}</td></tr>
+              <tr><td colSpan={6} className="px-3 py-8 text-center text-sm text-muted-foreground">{q.isLoading ? "Memuat…" : "Belum ada harga khusus. Tarif resmi unit dipakai untuk semua tanggal."}</td></tr>
             )}
           </tbody>
         </table>

@@ -228,8 +228,8 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
   const bulk = !item.key;
   const baseOf = (u: Row, dur: "8" | "12" = duration, cat: ManasikCategory = manasikCat) => {
     const x = facilityRateOf(facility_rates, String(u.code));
-    if (meeting) return (dur === "12" ? x.rate_12 : x.rate_8) ?? Number(u.rate ?? 0);
-    if (manasik) return (cat === "ANAK" ? x.rate_child : x.rate_adult) ?? Number(u.rate ?? 0);
+    if (meeting) return (dur === "12" ? x.rate_12 : x.rate_8) ?? 0;
+    if (manasik) return (cat === "ANAK" ? x.rate_child : x.rate_adult) ?? 0;
     return Number(u.rate ?? 0);
   };
   const labelOf = (u: Row, dur: "8" | "12" = duration, cat: ManasikCategory = manasikCat) => {
