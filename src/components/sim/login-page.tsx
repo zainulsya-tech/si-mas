@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { BedDouble, ClipboardCheck, Eye, EyeOff, IdCard, KeyRound, Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
+import { Eye, EyeOff, IdCard, KeyRound, Loader2, Lock, LogIn, ShieldCheck, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
@@ -184,33 +184,11 @@ export function LoginPage() {
         <aside className="relative hidden min-h-0 flex-col justify-between overflow-hidden bg-linear-to-br from-brand-900 via-brand-700 to-brand-600 p-9 text-paper lg:flex">
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gold/20 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-brand-500/35 blur-3xl" />
-          <div className="relative z-10 flex items-center gap-3.5">
-            <img src={"/logo.png"} alt="Logo ASRAMA HAJI JAKARTA" width={56} height={56} className="h-14 w-14 shrink-0 rounded-xl bg-paper/95 object-contain p-1.5 shadow-md" />
-            <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
-              <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">SI - MAS</p>
-              <p className="text-xs text-paper/75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
-            </div>
-          </div>
-          <div className="relative z-10 py-6">
-            <span className="inline-block rounded-full border border-gold-soft/40 bg-paper/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-gold-soft">Layanan Terpadu</span>
-            <h2 className="mt-4 text-[28px] font-extrabold leading-[1.2] tracking-tight">Satu sistem untuk layanan asrama haji yang cepat, rapi, dan terpercaya.</h2>
-            <p className="mt-4 max-w-md text-sm leading-relaxed text-paper/75">Kelola reservasi kamar dan aula, pembayaran, kebersihan, pemeliharaan, serta laporan operasional dalam satu tempat.</p>
-            <div className="mt-6 grid gap-3">
-              {[
-                { icon: BedDouble, title: "Reservasi & Hunian", text: "Kamar, aula, ruang rapat, dan lapangan manasik." },
-                { icon: ClipboardCheck, title: "Operasional Harian", text: "Kebersihan, QC, pemeliharaan, dan inventaris." },
-                { icon: ShieldCheck, title: "Keuangan & Hak Akses", text: "Kwitansi, laporan, dan izin tiap peran." },
-              ].map((f) => (
-                <div key={f.title} className="flex items-start gap-3 rounded-xl border border-paper/10 bg-paper/[0.07] px-3.5 py-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gold/20 text-gold-soft"><f.icon className="h-4 w-4" /></span>
-                  <span className="min-w-0">
-                    <span className="block text-sm font-semibold">{f.title}</span>
-                    <span className="block text-xs leading-snug text-paper/70">{f.text}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
+          <p className="relative z-10 text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
+          <div className="relative z-10 flex flex-col items-center text-center">
+            <img src={"/logo.png"} alt="Logo SI - MAS" width={72} height={72} className="h-18 w-18 shrink-0 rounded-2xl bg-paper/95 object-contain p-2 shadow-md" />
+            <h2 className="mt-4 text-3xl font-extrabold uppercase tracking-wide">SI - MAS</h2>
+            <p className="mt-1.5 text-sm text-paper/75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
           </div>
           <p className="relative z-10 text-[11px] leading-relaxed text-paper/60">Sistem internal resmi Asrama Haji Jakarta.</p>
         </aside>
