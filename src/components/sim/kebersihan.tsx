@@ -11,21 +11,14 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/hooks/use-me";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
-import { DAILY_CHECKLIST, DAILY_REASONS, DAILY_STATUS, DAILY_TYPES, canBulkClean } from "@/lib/daily-cleaning";
+import { DAILY_REASONS, DAILY_STATUS, DAILY_TYPES, canBulkClean, checklistComplete, checklistKindFor, checklistSummary, readChecklist, writeChecklist } from "@/lib/daily-cleaning";
+import { useRefLists } from "@/hooks/use-refs";
 import { FACILITY_STATUS, ROOM_STATUS, addDays, fmtDate, fmtDateTime, opts, todayWIB } from "@/lib/sim";
 import { cn } from "@/lib/utils";
 import { Field, PageHeader, Panel, SelectBox, StatusBadge } from "./kit";
 
 const api = getRouteApi("/_authenticated/operasional/kebersihan");
 const ROOM_LABELS: Record<string, string> = { ...ROOM_STATUS, OCCUPIED: "Terpakai" };
-const ROOM_CHECKLIST = [
-  "Tempat tidur & linen bersih",
-  "Kamar mandi bersih dan berfungsi",
-  "Lantai, meja, dan lemari bersih",
-  "AC, lampu, dan stopkontak diperiksa",
-  "Amenities dan perlengkapan dilengkapi",
-  "Sampah dikosongkan",
-];
 const URGENT = ["DIRTY", "CLEANING"];
 const BLOCKED = ["MAINTENANCE", "CLOSED"];
 
@@ -35,6 +28,7 @@ type Mode = "work" | "skip" | "detail";
 export function KebersihanPage() {
   const { data: me } = useMe();
   const qc = useQueryClient();
+  const checklists = useRefLists().checklists;
   const today = todayWIB();
   const navigate = api.useNavigate();
   const search = api.useSearch();
@@ -47,6 +41,7 @@ export function KebersihanPage() {
   const [pick, setPick] = useState<Pick | null>(null);
   const [mode, setMode] = useState<Mode>("work");
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+  const [stepNotes, setStepNotes] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState("");
   const [reason, setReason] = useState("DND");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -184,6 +179,7 @@ export function KebersihanPage() {
     setPick({ kind: "room", room, reason: reasonOf(room) || "Prioritas" });
     setMode("work");
     setChecks({});
+    setStepNotes({});
     setNotes("");
     setPhoto(null);
     setPhotoUrls([]);
@@ -191,7 +187,9 @@ export function KebersihanPage() {
   const openRoutine = (task: Row, next: Mode = "work") => {
     setPick({ kind: "routine", task });
     setMode(task.status === "BELUM" && isToday ? next : "detail");
-    setChecks(task.checklist ?? {});
+    const marks = readChecklist(task.checklist);
+    setChecks(marks.checks);
+    setStepNotes(marks.notes);
     setNotes(next === "skip" ? "" : (task.notes ?? ""));
     setReason(task.skip_reason ?? "DND");
     setPhoto(null);
@@ -199,8 +197,10 @@ export function KebersihanPage() {
     else setPhotoUrls([]);
   };
 
-  const steps: string[] = pick?.kind === "room" ? ROOM_CHECKLIST : pick?.task ? (DAILY_CHECKLIST[pick.task.task_type] ?? []) : [];
-  const allChecked = steps.length > 0 && steps.every((s) => checks[s] === true);
+  const steps: string[] = pick?.kind === "room" ? checklists.ROOM : pick?.task ? (checklists[checklistKindFor(String(pick.task.task_type))] ?? []) : [];
+  const marks = { checks, notes: stepNotes };
+  const allChecked = checklistComplete(steps, marks);
+  const detailMarks = pick?.kind === "routine" ? readChecklist(pick.task.checklist) : null;
 
   const uploadPhoto = async (folder: string, file: File) => {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) throw new Error("Gunakan JPG, PNG, WebP maksimal 5 MB.");
@@ -216,20 +216,17 @@ export function KebersihanPage() {
       if (!pick || !canWork || !me) throw new Error("Tidak memiliki izin.");
       if (pick.kind === "room") {
         const room = pick.room;
-        if (!allChecked) throw new Error("Selesaikan seluruh daftar periksa terlebih dahulu.");
+        if (!allChecked) throw new Error("Centang semua langkah atau isi keterangan untuk langkah yang tidak dicentang.");
         if (!photo) throw new Error("Unggah foto bukti kebersihan.");
         const path = await uploadPhoto(`${me.id}/checkout/${room.id}`, photo);
         try {
-          const summary = `${ROOM_CHECKLIST.map((s) => `✓ ${s}`).join("\n")}${notes.trim() ? `\nCatatan: ${notes.trim()}` : ""}`;
+          const summary = `${checklistSummary(steps, marks)}${notes.trim() ? `\nCatatan: ${notes.trim()}` : ""}`;
           const res = await db("rooms").update({ status: "WAITING_QC", cleaning_checklist: summary, cleaning_photo_path: path }).eq("id", room.id).eq("status", room.status).select("id");
           if (res.error || res.data?.length !== 1) throw new Error("Kamar gagal disimpan atau sudah diubah petugas lain. Muat ulang.");
           // Tandai juga tugas harian kamar ini selesai agar tidak dikerjakan dua kali.
           const task = taskOfRoom(room);
           if (task && task.status === "BELUM") {
-            const merged: Record<string, boolean> = {
-              ...Object.fromEntries(ROOM_CHECKLIST.map((s) => [s, true])),
-              ...Object.fromEntries((DAILY_CHECKLIST["TERISI"] ?? []).map((s) => [s, true])),
-            };
+            const merged = writeChecklist(checks, stepNotes);
             await db("daily_cleaning_tasks").update({ status: "SELESAI", checklist: merged, photo_paths: [path], skip_reason: null }).eq("id", task.id).eq("status", "BELUM");
           }
         } catch (error) {
@@ -247,11 +244,11 @@ export function KebersihanPage() {
         await audit("PEMBERSIHAN HARIAN", task.unit_code, DAILY_STATUS["DILEWATI"]);
         return `${task.unit_code} dilewati.`;
       }
-      if (!allChecked) throw new Error("Selesaikan seluruh daftar periksa terlebih dahulu.");
+      if (!allChecked) throw new Error("Centang semua langkah atau isi keterangan untuk langkah yang tidak dicentang.");
       if (!photo) throw new Error("Unggah foto bukti kebersihan.");
       const path = await uploadPhoto(`${me.id}/daily/${task.id}`, photo);
       try {
-        const res = await db("daily_cleaning_tasks").update({ status: "SELESAI", checklist: checks, photo_paths: [path], skip_reason: null, notes: notes.trim() || null }).eq("id", task.id).eq("status", "BELUM").select("id");
+        const res = await db("daily_cleaning_tasks").update({ status: "SELESAI", checklist: writeChecklist(checks, stepNotes), photo_paths: [path], skip_reason: null, notes: notes.trim() || null }).eq("id", task.id).eq("status", "BELUM").select("id");
         if (res.error || res.data?.length !== 1) throw new Error("Tugas gagal disimpan atau sudah diubah petugas lain. Muat ulang.");
       } catch (error) {
         await supabase.storage.from("housekeeping-photos").remove([path]);
@@ -547,9 +544,10 @@ export function KebersihanPage() {
               {pick?.kind === "routine" && pick.task.completed_at && <p className="text-sm">Dicatat {fmtDateTime(pick.task.completed_at)}</p>}
               {pick?.kind === "routine" && pick.task.skip_reason && <p className="text-sm">Alasan: {DAILY_REASONS[pick.task.skip_reason]}</p>}
               {pick?.kind === "routine" && pick.task.notes && <p className="text-sm">{pick.task.notes}</p>}
-              {Object.entries(pick?.kind === "routine" ? (pick.task.checklist ?? {}) : { "Daftar periksa kamar": true }).map(([step, checked]) => (
+              {detailMarks && Object.keys(detailMarks.checks).map((step) => (
                 <p key={step} className="text-xs">
-                  {checked ? "✓" : "○"} {step}
+                  {detailMarks.checks[step] ? "✓" : "○"} {step}
+                  {detailMarks.checks[step] !== true && detailMarks.notes[step] ? ` — ${detailMarks.notes[step]}` : ""}
                 </p>
               ))}
               <div className="grid grid-cols-2 gap-2">
@@ -567,11 +565,22 @@ export function KebersihanPage() {
                     Semua sudah
                   </Button>
                   {steps.map((step) => (
-                    <label key={step} className="flex min-h-12 items-center gap-3 rounded-lg border p-3 text-sm">
-                      <Checkbox aria-label={step} checked={checks[step] ?? false} onCheckedChange={(v) => setChecks((p) => ({ ...p, [step]: v === true }))} />
-                      {step}
-                    </label>
+                    <div key={step} className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-center">
+                      <label className="flex min-h-12 items-center gap-3 rounded-lg border p-3 text-sm">
+                        <Checkbox aria-label={step} checked={checks[step] ?? false} onCheckedChange={(v) => setChecks((p) => ({ ...p, [step]: v === true }))} />
+                        {step}
+                      </label>
+                      {checks[step] !== true && (
+                        <Input
+                          aria-label={`Keterangan ${step}`}
+                          placeholder="Keterangan (mis. barang hilang / rusak)"
+                          value={stepNotes[step] ?? ""}
+                          onChange={(e) => { const v = e.target.value; setStepNotes((p) => ({ ...p, [step]: v })); }}
+                        />
+                      )}
+                    </div>
                   ))}
+                  <p className="text-xs text-muted-foreground">Langkah yang tidak dicentang wajib diberi keterangan.</p>
                   <Field label="Catatan (opsional)">
                     <Textarea aria-label="Catatan pembersihan" value={notes} onChange={(e) => setNotes(e.target.value)} />
                   </Field>

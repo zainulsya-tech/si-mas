@@ -8,8 +8,10 @@ import { Input } from "@/components/ui/input";
 import { audit } from "@/lib/db";
 import { todayWIB } from "@/lib/sim";
 import { periodPriceGet, periodPriceSave, refGet, refSave } from "@/lib/extras.functions";
+import { CHECKLIST_KINDS, CHECKLIST_LABELS, DEFAULT_CHECKLISTS, normalizeChecklists } from "@/lib/daily-cleaning";
 import { useMe } from "@/hooks/use-me";
 import type { PeriodPrice, RefItem } from "@/hooks/use-refs";
+import type { ChecklistKind, ChecklistLists } from "@/lib/daily-cleaning";
 import { Panel } from "./kit";
 
 const slug = (label: string, taken: string[]) => {
@@ -90,6 +92,92 @@ export function RefListPanel({ kind }: { kind: "pay_methods" | "id_types" }) {
           </div>
         ))}
         {!rows.length && <p className="text-sm text-muted-foreground">{q.isLoading ? "Memuat…" : "Belum ada pilihan."}</p>}
+      </div>
+    </Panel>
+  );
+}
+
+const CHECKLISTS_FALLBACK: ChecklistLists = DEFAULT_CHECKLISTS;
+
+/** Master editor for cleaning checklists (stored in app_settings, one list per task type). */
+export function ChecklistMastersPanel() {
+  const { data: me } = useMe();
+  const qc = useQueryClient();
+  const getFn = useServerFn(refGet);
+  const saveFn = useServerFn(refSave);
+  const canEdit = me?.can("master.edit") ?? false;
+  const q = useQuery({ queryKey: ["ref-lists"], queryFn: () => getFn(), staleTime: 0 });
+  const [lists, setLists] = useState<ChecklistLists>(CHECKLISTS_FALLBACK);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [rev, setRev] = useState("0");
+  const [tab, setTab] = useState<ChecklistKind>("ROOM");
+  useEffect(() => {
+    if (!dirty && q.data) {
+      setLists(normalizeChecklists(q.data.checklists));
+      setRev(q.data.revs?.checklists ?? "0");
+    }
+  }, [q.data, dirty]);
+  const rows = lists[tab] ?? [];
+  const setRows = (fn: (p: string[]) => string[]) => {
+    setDirty(true);
+    setLists((p) => ({ ...p, [tab]: fn(p[tab] ?? []) }));
+  };
+  const save = async () => {
+    const cleaned = {} as ChecklistLists;
+    for (const kind of CHECKLIST_KINDS) {
+      const items = Array.from(new Set((lists[kind] ?? []).map((s) => s.trim()).filter(Boolean)));
+      if (!items.length) {
+        setTab(kind);
+        return toast.error(`Daftar "${CHECKLIST_LABELS[kind]}" minimal satu langkah.`);
+      }
+      cleaned[kind] = items;
+    }
+    setBusy(true);
+    const res = await saveFn({ data: { kind: "checklists", values: cleaned, baseRev: rev } });
+    setBusy(false);
+    if (!res.ok) return toast.error(res.error ?? "Gagal menyimpan.");
+    await audit("UBAH", "Master Data", `Daftar Periksa Kebersihan · ${CHECKLIST_KINDS.reduce((n, k) => n + cleaned[k].length, 0)} langkah`);
+    if (typeof res.rev === "string") setRev(res.rev);
+    toast.success("Daftar periksa kebersihan tersimpan.");
+    setDirty(false);
+    void qc.invalidateQueries({ queryKey: ["ref-lists"] });
+    return;
+  };
+  return (
+    <Panel title="Daftar Periksa Kebersihan">
+      <p className="mb-3 text-sm text-muted-foreground">
+        Langkah yang dicentang petugas di halaman Kebersihan. Daftar Kamar dipakai untuk pembersihan harian kamar dan kamar prioritas. Perubahan berlaku untuk tugas yang belum selesai; riwayat lama tidak berubah. Pastikan aturan database sudah diperbarui (lihat docs/cleaning-checklist-master.sql).
+      </p>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {CHECKLIST_KINDS.map((kind) => (
+          <Button key={kind} size="sm" variant={tab === kind ? "default" : "outline"} onClick={() => setTab(kind)}>
+            {CHECKLIST_LABELS[kind]} · {(lists[kind] ?? []).length}
+          </Button>
+        ))}
+      </div>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <Button onClick={() => setRows((p) => [...p, ""])} disabled={!canEdit || rows.length >= 30}><Plus /> Tambah langkah</Button>
+        <Button variant="outline" onClick={() => void save()} disabled={!canEdit || busy}>
+          <Save /> {busy ? "Menyimpan…" : "Simpan"}
+        </Button>
+        {dirty && <span className="self-center text-xs text-muted-foreground">Ada perubahan belum disimpan.</span>}
+      </div>
+      <div className="space-y-2">
+        {rows.map((label, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <span className="w-6 shrink-0 text-right text-xs text-muted-foreground">{i + 1}.</span>
+            <Input
+              aria-label={`${CHECKLIST_LABELS[tab]} ${i + 1}`}
+              value={label}
+              disabled={!canEdit}
+              placeholder="Tulis langkah pemeriksaan…"
+              onChange={(e) => { const v = e.target.value; setRows((p) => p.map((x, j) => (j === i ? v : x))); }}
+            />
+            <Button size="icon-sm" variant="ghost" aria-label={`Hapus langkah ${i + 1}`} disabled={!canEdit} onClick={() => setRows((p) => p.filter((_, j) => j !== i))}><Trash2 /></Button>
+          </div>
+        ))}
+        {!rows.length && <p className="text-sm text-muted-foreground">{q.isLoading ? "Memuat…" : "Belum ada langkah."}</p>}
       </div>
     </Panel>
   );

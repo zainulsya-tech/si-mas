@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { CHECKLIST_KINDS, type ChecklistLists } from "./daily-cleaning";
 import {
   applyInventoryOp,
   getInventoryDocs,
@@ -14,6 +15,7 @@ import {
   type InventoryOp,
   type PeriodPrice,
   type RefItem,
+  type RefKind,
 } from "./extras.server";
 
 type Ctx = { supabase: unknown; userId: string };
@@ -27,6 +29,10 @@ async function can(ctx: Ctx, perms: string[]): Promise<boolean> {
 }
 
 const refItem = z.object({ value: z.string().trim().min(1).max(60), label: z.string().trim().min(1).max(80) });
+const checklistLists = z.record(
+  z.enum(CHECKLIST_KINDS),
+  z.array(z.string().trim().min(1).max(160)).min(1).max(30),
+);
 const baseRev = z.string().max(80).optional();
 const str = (max: number) => z.string().trim().max(max);
 const invLine = z.object({
@@ -47,13 +53,19 @@ export const refSave = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d) =>
     z
-      .object({ kind: z.enum(["pay_methods", "id_types"]), values: z.array(refItem).min(1).max(60), baseRev })
+      .object({
+        kind: z.enum(["pay_methods", "id_types", "checklists"]),
+        values: z.union([z.array(refItem).min(1).max(60), checklistLists]),
+        baseRev,
+      })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     if (!(await can(context as unknown as Ctx, ["master.edit", "settings.manage"])))
       return { ok: false, error: "Anda tidak berhak mengubah data master." };
-    return saveRefList(data.kind, data.values as RefItem[], data.baseRev, context.supabase);
+    const kind = data.kind as RefKind;
+    const values = data.values as RefItem[] | ChecklistLists;
+    return saveRefList(kind, values, data.baseRev, context.supabase);
   });
 
 /** Service price per period, readable by every signed-in officer. */

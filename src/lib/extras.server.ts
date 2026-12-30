@@ -1,5 +1,8 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { ID_TYPES, PAY_METHOD } from "./sim";
+import { normalizeChecklists, type ChecklistLists } from "./daily-cleaning";
+
+export type RefKind = "pay_methods" | "id_types" | "checklists";
 
 export type RefItem = { value: string; label: string };
 export type PeriodPrice = {
@@ -55,6 +58,8 @@ const KEYS = {
   payRev: "ref.pay_methods.rev",
   id: "ref.id_types",
   idRev: "ref.id_types.rev",
+  checklists: "ref.cleaning_checklists",
+  checklistsRev: "ref.cleaning_checklists.rev",
   period: "rates.period",
   periodRev: "rates.period.rev",
 } as const;
@@ -212,24 +217,28 @@ async function saveWithRev<T>(key: string, revKey: string, baseRev: string | und
   return { ok: true, rev: token };
 }
 
-export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]; id_types: RefItem[]; revs: { pay_methods: string; id_types: string } }> {
-  const [pay, id, payRev, idRev] = await Promise.all([
+export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]; id_types: RefItem[]; checklists: ChecklistLists; revs: { pay_methods: string; id_types: string; checklists: string } }> {
+  const [pay, id, checks, payRev, idRev, checksRev] = await Promise.all([
     readJson<RefItem[] | null>(KEYS.pay, null, sb),
     readJson<RefItem[] | null>(KEYS.id, null, sb),
+    readJson<unknown>(KEYS.checklists, null, sb),
     readRev(KEYS.payRev, sb),
     readRev(KEYS.idRev, sb),
+    readRev(KEYS.checklistsRev, sb),
   ]);
   return {
     pay_methods: pay?.length ? pay : defaultRef(PAY_METHOD),
     id_types: id?.length ? id : defaultRef(Object.fromEntries(ID_TYPES.map((x) => [x, x]))),
-    revs: { pay_methods: payRev, id_types: idRev },
+    checklists: normalizeChecklists(checks),
+    revs: { pay_methods: payRev, id_types: idRev, checklists: checksRev },
   };
 }
 
-export async function saveRefList(kind: "pay_methods" | "id_types", values: RefItem[], baseRev: string | undefined, sb?: unknown) {
-  const key = kind === "pay_methods" ? KEYS.pay : KEYS.id;
-  const revKey = kind === "pay_methods" ? KEYS.payRev : KEYS.idRev;
-  return saveWithRev(key, revKey, baseRev, values, sb);
+export async function saveRefList(kind: RefKind, values: RefItem[] | ChecklistLists, baseRev: string | undefined, sb?: unknown) {
+  if (kind === "checklists") return saveWithRev(KEYS.checklists, KEYS.checklistsRev, baseRev, normalizeChecklists(values), sb);
+  const list = values as RefItem[];
+  if (kind === "pay_methods") return saveWithRev(KEYS.pay, KEYS.payRev, baseRev, list, sb);
+  return saveWithRev(KEYS.id, KEYS.idRev, baseRev, list, sb);
 }
 
 export async function getPeriodPrices(sb?: unknown): Promise<{ rows: PeriodPrice[]; rev: string }> {
