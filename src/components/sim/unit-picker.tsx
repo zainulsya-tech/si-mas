@@ -3,7 +3,7 @@ import { Check, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Row } from "@/lib/db";
-import { FACILITY_STATUS, ROOM_STATUS, rupiah, unitBlocked, type ResTab } from "@/lib/sim";
+import { FACILITY_STATUS, ROOM_STATUS, rupiah, unitBlocked, unitReady, type ResTab } from "@/lib/sim";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -38,13 +38,15 @@ export function UnitPicker({ units, tab, validDates, priceOf, isFree, initialBui
   const visible = inBuilding.filter((u) =>
     (floor === "ALL" || String(u.floor ?? "") === floor) &&
     (!text || `${u.code} ${nameOf(u)} ${u.room_type ?? ""} ${u.bed_type ?? ""} ${u.name ?? ""}`.toLowerCase().includes(text)) &&
-    (!onlyFree || !validDates || isFree(u)),
+    // Unit yang belum siap tetap tampil (nonaktif), tidak ikut tersembunyi oleh filter ketersediaan.
+    (!onlyFree || !validDates || !unitReady(u.status) || isFree(u)),
   );
-  const allPicked = bulk && visible.length > 0 && visible.every((u) => picks.includes(u.id));
+  const candidates = validDates ? visible.filter((u) => unitReady(u.status) && isFree(u)) : [];
+  const allPicked = bulk && candidates.length > 0 && candidates.every((u) => picks.includes(u.id));
   const toggleAll = () => {
     if (!onTogglePick) return;
-    if (allPicked) picks.filter((id) => !visible.some((u) => u.id === id)).forEach((id) => onTogglePick(id));
-    else visible.map((u) => u.id).filter((id) => !picks.includes(id)).forEach((id) => onTogglePick(id));
+    if (allPicked) picks.filter((id) => !candidates.some((u) => u.id === id)).forEach((id) => onTogglePick(id));
+    else candidates.map((u) => u.id).filter((id) => !picks.includes(id)).forEach((id) => onTogglePick(id));
   };
   const countFor = (code: string) => {
     const list = units.filter((u) => code === "ALL" || codeOf(u) === code);
@@ -109,7 +111,7 @@ export function UnitPicker({ units, tab, validDates, priceOf, isFree, initialBui
             </label>
           )}
           {bulk && (
-            <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={toggleAll} disabled={!visible.length}>
+            <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={toggleAll} disabled={!candidates.length}>
               {allPicked ? "Kosongkan" : "Pilih semua"}
             </Button>
           )}
@@ -123,38 +125,37 @@ export function UnitPicker({ units, tab, validDates, priceOf, isFree, initialBui
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
               {visible.map((u) => {
                 const room = tab === "KAMAR";
+                const ready = unitReady(u.status);
                 const blocked = unitBlocked(tab, u.status);
-                const free = validDates && !blocked && isFree(u);
+                const free = validDates && ready && isFree(u);
                 const picked = bulk ? picks.includes(u.id) : selectedId === u.id;
                 const statusLabel = room ? (ROOM_STATUS[String(u.status ?? "READY")] ?? String(u.status)) : (FACILITY_STATUS[String(u.status ?? "READY")] ?? "Siap Pakai");
                 const label = !validDates
                   ? "Pilih tanggal"
-                  : blocked
+                  : !ready
                     ? statusLabel
                     : free
                       ? statusLabel
                       : "Terpakai";
-                const cls = blocked
-                  ? "border-destructive/30 bg-destructive/10 text-destructive"
-                  : !free
-                    ? "border-info/30 bg-info/15 text-info"
-                    : u.status === "READY" || !room
-                      ? "border-success/30 bg-success/15 text-success"
-                      : u.status === "MAINTENANCE" || u.status === "CLOSED"
-                        ? "border-destructive/30 bg-destructive/10 text-destructive"
-                        : "border-warning/40 bg-warning/20 text-accent-foreground";
+                const cls = !ready
+                  ? blocked
+                    ? "border-destructive/30 bg-destructive/10 text-destructive"
+                    : "border-warning/40 bg-warning/20 text-accent-foreground"
+                  : free
+                    ? "border-success/30 bg-success/15 text-success"
+                    : "border-info/30 bg-info/15 text-info";
                 return (
                   <button
                     key={u.id}
                     type="button"
                     aria-pressed={picked}
                     aria-label={`${bulk ? "Pilih" : "Pakai"} ${u.code}`}
-                    disabled={blocked || (bulk && !free)}
+                    disabled={!ready || (bulk && !free)}
                     onClick={() => (bulk ? onTogglePick?.(u.id) : onSelect?.(u.id))}
                     className={cn(
                       "relative rounded-lg border p-2.5 text-left transition-colors",
                       picked ? "border-primary bg-primary/5 ring-1 ring-primary" : "bg-card",
-                      blocked || (bulk && !free) ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/40",
+                      !ready || (bulk && !free) ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/40",
                     )}
                   >
                     <span className="flex items-start justify-between gap-1">

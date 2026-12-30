@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FACILITY_BLOCKED, ROOM_BLOCKED, facilityStatusOnTicket, roomStatusOnTicket, unitBlocked } from "@/lib/sim";
+import { FACILITY_BLOCKED, ROOM_BLOCKED, facilityStatusOnTicket, roomStatusOnTicket, unitBlocked, unitReady } from "@/lib/sim";
 
 describe("Status unit kamar dan fasilitas", () => {
   it("memblokir kamar dan fasilitas yang diperbaiki atau ditutup", () => {
@@ -18,6 +18,16 @@ describe("Status unit kamar dan fasilitas", () => {
     expect(unitBlocked("AULA", "READY")).toBe(false);
     expect(unitBlocked("MASJID", "CLEANING")).toBe(false);
     expect(unitBlocked("RUANG_RAPAT", null)).toBe(false);
+  });
+
+  it("hanya unit berstatus READY yang dapat dipilih untuk reservasi", () => {
+    expect(unitReady("READY")).toBe(true);
+    expect(unitReady(null)).toBe(true);
+    expect(unitReady("DIRTY")).toBe(false);
+    expect(unitReady("CLEANING")).toBe(false);
+    expect(unitReady("WAITING_QC")).toBe(false);
+    expect(unitReady("MAINTENANCE")).toBe(false);
+    expect(unitReady("CLOSED")).toBe(false);
   });
 
   it("mengubah status fasilitas sesuai status tiket", () => {

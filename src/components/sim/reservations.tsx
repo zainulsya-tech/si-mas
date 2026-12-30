@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
-import { CATEGORY, FACILITY_STATUS, PAY_METHOD, RES_STATUS, RES_TABS, ROOM_STATUS, addDays, diffDays, fmtDate, fmtDateLong, fmtDateTimeWIB, grandTotal, invoiceNo, num, occupiesOn, officialDocNo, opts, overlaps, rupiah, terbilang, todayWIB, unitBlocked, unitsFor, type ResTab } from "@/lib/sim";
+import { CATEGORY, FACILITY_STATUS, PAY_METHOD, RES_STATUS, RES_TABS, ROOM_STATUS, addDays, diffDays, fmtDate, fmtDateLong, fmtDateTimeWIB, grandTotal, invoiceNo, num, occupiesOn, officialDocNo, opts, overlaps, rupiah, terbilang, todayWIB, unitBlocked, unitReady, unitsFor, type ResTab } from "@/lib/sim";
 import { usePeriodPrices, useRefLists } from "@/hooks/use-refs";
 import { facilityRateOf, isMeetingKind, manasikLabel, MANASIK_CATEGORIES, type ManasikCategory } from "@/lib/facility-rates";
 import { reservationUpdate } from "@/lib/extras.functions";
@@ -95,8 +95,8 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
 
   const available = (unit: Row, start: string, end: string, except?: string) => {
     const idKey = tab === "KAMAR" ? "room_id" : "facility_id";
-    // Unit yang diperbaiki atau ditutup tidak dapat dipesan.
-    if (unitBlocked(tab, unit.status)) return false;
+    // Unit hanya dapat dipesan bila berstatus siap (READY).
+    if (!unitReady(unit.status)) return false;
     const external = (bookedQ.data ?? []).some((b) => !(reservationId && b.reservation_id === reservationId) && b[idKey] === unit.id && overlaps(tab, start, end, b.start_date, b.end_date));
     const local = items.some((b) => b.key !== except && b[idKey] === unit.id && overlaps(tab, start, end, b.start_date, b.end_date));
     return !external && !local;
@@ -305,7 +305,11 @@ function ItemDialog({ item, rooms, facilities, pax, available, onClose, onSave, 
   const unitPrice = unit ? priceOf(unit) : 0;
   const submit = () => {
     if (!unit || !validDates) return toast.error("Pilih unit dan rentang tanggal yang benar.");
-    if (!isAvailable) return toast.error(unitBlocked(item.tab, unit.status) ? "Unit sedang perbaikan atau ditutup." : "Unit sudah terpakai pada rentang tersebut.");
+    if (!isAvailable) {
+      const status = String(unit.status ?? "READY");
+      const label = isRoom ? (ROOM_STATUS[status] ?? status) : (FACILITY_STATUS[status] ?? status);
+      return toast.error(!unitReady(unit.status) ? `Unit belum siap dipakai (${label}).` : "Unit sudah terpakai pada rentang tersebut.");
+    }
     onSave({ ...draft, key: draft.key || crypto.randomUUID(), nights, price: unitPrice, total: unitPrice * nights });
     return;
   };
@@ -636,7 +640,9 @@ function AllocDialog({ reservation, onClose, onSaved }: { reservation: Row | nul
   const itemsQ = useQuery({ queryKey: ["reservation_items", "alloc"], enabled: open, queryFn: () => fetchAll(() => db("reservation_items").select("*, reservations!inner(status)").neq("reservations.status", "BATAL")) });
   const valid = !!start && !!end && end >= start;
   const own = new Set((reservation?.reservation_items ?? []).map((x: Row) => x.room_id).filter(Boolean));
-  const free = valid ? (roomsQ.data ?? []).filter((r) => !own.has(r.id) && !["CLOSED", "MAINTENANCE"].includes(r.status) && !(itemsQ.data ?? []).some((b) => b.room_id === r.id && overlaps("KAMAR", start, end, b.start_date, b.end_date))) : [];
+  const allocRooms = valid ? (roomsQ.data ?? []).filter((r) => !own.has(r.id)) : [];
+  const isTaken = (id: string) => (itemsQ.data ?? []).some((b) => b.room_id === id && overlaps("KAMAR", start, end, b.start_date, b.end_date));
+  const free = allocRooms.filter((r) => unitReady(r.status) && !isTaken(r.id));
   const nights = unitsFor("KAMAR", start, end);
   const chosen = free.filter((u) => picks.includes(u.id));
   const added = chosen.reduce((s, u) => s + Number(u.rate) * (u.rate_unit === "org" ? Number(u.capacity) : 1) * nights, 0);
@@ -669,9 +675,9 @@ function AllocDialog({ reservation, onClose, onSaved }: { reservation: Row | nul
   };
   return <Dialog open={open} onOpenChange={(o) => !o && onClose()}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg"><DialogHeader><DialogTitle>Alokasi kamar {reservation?.code}</DialogTitle><DialogDescription>{reservation?.guest_name} · Rombongan · {reservation?.pax_count} peserta</DialogDescription></DialogHeader><div className="grid grid-cols-1 gap-3">
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Mulai" required><Input aria-label="Mulai" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field><Field label="Selesai" required><Input aria-label="Selesai" type="date" value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></Field></div>
-    <div className="flex items-center justify-between text-sm"><span>{free.length} kamar tersedia · {nights} malam</span><Button size="sm" variant="outline" type="button" onClick={() => setPicks(picks.length === free.length ? [] : free.map((u) => u.id))}>{picks.length === free.length && free.length > 0 ? "Kosongkan" : "Pilih semua"}</Button></div>
-    {free.length === 0 && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Tidak ada kamar kosong pada rentang tanggal ini.</p>}
-    <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">{free.map((u) => <label key={u.id} className="flex cursor-pointer items-start gap-2 rounded-md border p-2 text-sm hover:bg-accent"><input type="checkbox" className="mt-0.5" checked={picks.includes(u.id)} onChange={() => toggle(u.id)} /><span><b>{u.code}</b><span className="block text-xs text-muted-foreground">{u.buildings?.name} · Lt {u.floor}</span><span className="block text-xs text-muted-foreground">{u.room_type} · {u.capacity} orang</span><span className="block text-xs text-muted-foreground">{rupiah(Number(u.rate) * (u.rate_unit === "org" ? Number(u.capacity) : 1))} / malam</span></span></label>)}</div>
+    <div className="flex items-center justify-between text-sm"><span>{free.length} kamar tersedia · {nights} malam</span><Button size="sm" variant="outline" type="button" onClick={() => setPicks(picks.length === free.length ? [] : free.map((u) => u.id))} disabled={!free.length}>{picks.length === free.length && free.length > 0 ? "Kosongkan" : "Pilih semua"}</Button></div>
+    {free.length === 0 && <p className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">Tidak ada kamar siap huni pada rentang tanggal ini.</p>}
+    <div className="grid max-h-64 grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">{allocRooms.map((u) => { const ready = unitReady(u.status); const taken = isTaken(u.id); const canPick = ready && !taken; const statusLabel = !ready ? (ROOM_STATUS[String(u.status)] ?? String(u.status)) : taken ? "Terpakai" : null; return <label key={u.id} className={`flex items-start gap-2 rounded-md border p-2 text-sm ${canPick ? "cursor-pointer hover:bg-accent" : "cursor-not-allowed opacity-60"}`}><input type="checkbox" className="mt-0.5" disabled={!canPick} checked={picks.includes(u.id)} onChange={() => toggle(u.id)} /><span><b>{u.code}</b><span className="block text-xs text-muted-foreground">{u.buildings?.name} · Lt {u.floor}</span><span className="block text-xs text-muted-foreground">{u.room_type} · {u.capacity} orang</span><span className="block text-xs text-muted-foreground">{rupiah(Number(u.rate) * (u.rate_unit === "org" ? Number(u.capacity) : 1))} / malam</span>{statusLabel && <span className="mt-1 inline-flex rounded-full border border-warning/40 bg-warning/15 px-1.5 py-0.5 text-[10px] font-medium">{statusLabel}</span>}</span></label>; })}</div>
     {chosen.length > 0 && <p className="text-sm">Tambahan tagihan: <b>{rupiah(added)}</b></p>}
   </div><DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={() => void save()} disabled={busy || !chosen.length}>{busy ? "Menyimpan…" : `Alokasikan ${chosen.length || ""} kamar`}</Button></DialogFooter></DialogContent></Dialog>;
 }

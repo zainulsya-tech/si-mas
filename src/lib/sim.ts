@@ -267,6 +267,10 @@ export const FACILITY_STATUS: Record<string, string> = {
 export const FACILITY_BLOCKED = ["MAINTENANCE", "CLOSED"];
 /** Status kamar yang tidak boleh dipilih untuk reservasi baru atau check-in. */
 export const ROOM_BLOCKED = ["MAINTENANCE", "CLOSED"];
+/** Unit hanya dapat dipilih untuk reservasi bila statusnya READY (Siap Huni / Siap Pakai). */
+export function unitReady(status: string | null | undefined): boolean {
+  return String(status ?? "READY") === "READY";
+}
 /** Apakah unit (kamar atau fasilitas) sedang diperbaiki atau ditutup. */
 export function unitBlocked(tab: string, status: string | null | undefined): boolean {
   const list = tab === "KAMAR" ? ROOM_BLOCKED : FACILITY_BLOCKED;
