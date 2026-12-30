@@ -1,13 +1,45 @@
 -- Peran kustom: jenis peran tidak lagi terbatas pada daftar enum.
 -- Jalankan di Lovable: More -> Database -> Manage -> SQL editor. Jangan pakai BEGIN/COMMIT.
--- Data peran dan izin yang sudah ada tidak diubah.
+-- Data peran dan izin yang sudah ada tidak diubah. SQL ini aman dijalankan ulang.
 
--- 1) Kolom peran menjadi teks bebas.
-alter table public.user_roles alter column role type text using role::text;
-alter table public.role_permissions alter column role type text using role::text;
-alter table public.user_active_roles alter column role type text using role::text;
+-- 1) Lepas dulu kebijakan yang memakai kolom peran, agar tipe kolom bisa diubah.
+drop policy if exists "read perms" on public.role_permissions;
 
--- 2) Peran aktif berbasis teks.
+-- 2) Kolom peran menjadi teks bebas. Hanya diubah jika masih bertipe enum.
+do $do$
+begin
+  if exists (
+    select 1 from pg_attribute a
+    join pg_class c on c.oid = a.attrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'user_roles'
+      and a.attname = 'role' and a.atttypid <> 'text'::regtype and not a.attisdropped
+  ) then
+    execute 'alter table public.user_roles alter column role type text using role::text';
+  end if;
+
+  if exists (
+    select 1 from pg_attribute a
+    join pg_class c on c.oid = a.attrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'role_permissions'
+      and a.attname = 'role' and a.atttypid <> 'text'::regtype and not a.attisdropped
+  ) then
+    execute 'alter table public.role_permissions alter column role type text using role::text';
+  end if;
+
+  if exists (
+    select 1 from pg_attribute a
+    join pg_class c on c.oid = a.attrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relname = 'user_active_roles'
+      and a.attname = 'role' and a.atttypid <> 'text'::regtype and not a.attisdropped
+  ) then
+    execute 'alter table public.user_active_roles alter column role type text using role::text';
+  end if;
+end $do$;
+
+-- 3) Peran aktif berbasis teks.
 create or replace function public.active_role_key(_user_id uuid)
 returns text
 language sql stable security definer set search_path = public
@@ -42,7 +74,7 @@ $$;
 revoke execute on function public.active_role_of(uuid) from public, anon;
 grant execute on function public.active_role_of(uuid) to authenticated, service_role;
 
--- 3) Peran aktif boleh berupa nama peran kustom.
+-- 4) Peran aktif boleh berupa nama peran kustom.
 drop function if exists public.set_active_role(public.app_role);
 create or replace function public.set_active_role(_role text)
 returns boolean
@@ -69,7 +101,7 @@ $$;
 revoke execute on function public.set_active_role(text) from public, anon;
 grant execute on function public.set_active_role(text) to authenticated, service_role;
 
--- 4) Sesuaikan fungsi izin yang sudah ada tanpa menulis ulang daftar izin bawaan.
+-- 5) Sesuaikan fungsi izin yang sudah ada tanpa menulis ulang daftar izin bawaan.
 do $do$
 declare def text;
 begin
@@ -92,8 +124,9 @@ begin
   execute def;
 end $do$;
 
--- 5) Matriks hak akses hanya memperlihatkan izin peran aktif.
-alter policy "read perms" on public.role_permissions
+-- 6) Matriks hak akses hanya memperlihatkan izin peran aktif.
+create policy "read perms" on public.role_permissions
+  for select to authenticated
   using ((role = public.active_role_key((select auth.uid()))) or (select public.has_permission('rbac.manage')));
 
 notify pgrst, 'reload schema';
