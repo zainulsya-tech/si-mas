@@ -22,12 +22,14 @@ import { activeRoleKey } from "@/hooks/use-me";
 import { setActiveRole } from "@/lib/role.functions";
 import { signInWithNip } from "@/lib/login.functions";
 import { audit, db } from "@/lib/db";
+import { useAppIdentity } from "@/hooks/use-app-identity";
 import { Field, SelectBox } from "./kit";
 
 const inputCls =
   "h-11 border-ink-line bg-ink-wash pl-10 text-ink placeholder:text-ink-muted/70 focus-visible:border-brand-500 focus-visible:ring-2 focus-visible:ring-brand-500/40 sm:h-10";
 
 export function LoginPage() {
+  const identity = useAppIdentity();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -185,11 +187,11 @@ export function LoginPage() {
           <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-gold/20 blur-3xl" />
           <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-24 h-72 w-72 rounded-full bg-brand-500/35 blur-3xl" />
           <div className="relative z-10 flex items-center gap-4">
-            <img src={"/logo.png"} alt="Logo SI - MAS" width={72} height={72} className="h-16 w-16 shrink-0 rounded-2xl bg-paper object-contain p-2 shadow-lg ring-1 ring-gold/50 sm:h-18 sm:w-18" />
+            <img src={"/logo.png"} alt={`Logo ${identity.name}`} width={72} height={72} className="h-16 w-16 shrink-0 rounded-2xl bg-paper object-contain p-2 shadow-lg ring-1 ring-gold/50 sm:h-18 sm:w-18" />
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">Kementerian Haji dan Umrah RI</p>
-              <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">SI - MAS</p>
-              <p className="text-[11px] text-paper/75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-soft">{identity.ministry}</p>
+              <p className="mt-0.5 text-lg font-extrabold uppercase tracking-wide">{identity.name}</p>
+              <p className="text-[11px] text-paper/75">{identity.subtitle}</p>
             </div>
           </div>
           <div className="relative z-10 py-6">
@@ -224,10 +226,10 @@ export function LoginPage() {
               fetchPriority="high"
               className="mx-auto h-16 w-16 object-contain drop-shadow-md sm:h-20 sm:w-20"
             />
-            <h1 className="mt-2 text-base font-extrabold uppercase tracking-wide text-paper sm:mt-3 sm:text-lg">SI - MAS</h1>
-            <p className="text-[11px] font-medium text-gold-soft sm:text-xs">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
+            <h1 className="mt-2 text-base font-extrabold uppercase tracking-wide text-paper sm:mt-3 sm:text-lg">{identity.name}</h1>
+            <p className="text-[11px] font-medium text-gold-soft sm:text-xs">{identity.subtitle}</p>
             <span className="login-badge mt-2 inline-block rounded-full border border-paper/25 bg-paper/10 px-3 py-1 text-[9.5px] font-bold uppercase leading-tight tracking-wide text-gold-soft sm:mt-3">
-              KEMENTERIAN HAJI DAN UMRAH REPUBLIK INDONESIA
+              {identity.ministry}
             </span>
           </header>
           <div className="login-body px-5 pb-3 pt-3 sm:px-6 sm:pb-5 sm:pt-5 lg:px-10 lg:pb-7 lg:pt-10">
@@ -345,7 +347,7 @@ export function LoginPage() {
             </Link>
           </div>
           <footer className="border-t border-ink-line/50 px-5 py-2 text-center text-[10.5px] leading-snug text-ink-muted sm:px-6 sm:py-3 sm:text-[11px] sm:leading-relaxed lg:px-10">
-            Hak Cipta © 2026 Kementerian Haji dan Umrah Republik Indonesia
+            {identity.footer}
           </footer>
         </div>
         </section>

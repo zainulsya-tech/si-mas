@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { DEFAULT_ROLE_LIST, ID_TYPES, PAY_METHOD } from "./sim";
 import { normalizeChecklists, type ChecklistLists } from "./daily-cleaning";
 import { mergeFacilityRates, normalizeFacilityRates, type FacilityRates } from "./facility-rates";
+import { IDENTITY_KEYS, identityFromMap, type AppIdentity } from "./app-identity";
 
 export type RefKind = "pay_methods" | "id_types" | "checklists" | "roles";
 
@@ -295,6 +296,15 @@ export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]
     roles: normalizeRoles(roles),
     revs: { pay_methods: payRev, id_types: idRev, checklists: checksRev, facility_rates: facRatesRev, roles: rolesRev },
   };
+}
+
+/** Identitas aplikasi (nama, judul tab, subjudul, kementerian, footer) untuk semua halaman, termasuk halaman masuk. */
+export async function getAppIdentity(): Promise<AppIdentity> {
+  const keys = Object.values(IDENTITY_KEYS);
+  const { data } = await clientOf(undefined).from("app_settings").select("key,value").in("key", keys);
+  const map: Record<string, string> = {};
+  for (const row of (data ?? []) as { key: string; value: string }[]) map[row.key] = row.value;
+  return identityFromMap(map);
 }
 
 export async function saveFacilityRates(rates: FacilityRates, baseRev: string | undefined, sb?: unknown) {

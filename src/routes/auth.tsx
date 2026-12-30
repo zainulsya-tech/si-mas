@@ -1,18 +1,19 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LoginPage } from "@/components/sim/login-page";
+import { DEFAULT_IDENTITY } from "@/lib/app-identity";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
-      { title: "Masuk Petugas — SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)" },
+      { title: DEFAULT_IDENTITY.title },
       {
         name: "description",
-        content: "Halaman masuk petugas Sistem Informasi Manajemen Asrama Haji Jakarta.",
+        content: DEFAULT_IDENTITY.subtitle,
       },
-      { property: "og:title", content: "Masuk Petugas — SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)" },
+      { property: "og:title", content: DEFAULT_IDENTITY.title },
       {
         property: "og:description",
-        content: "Halaman masuk petugas Sistem Informasi Manajemen Asrama Haji Jakarta.",
+        content: DEFAULT_IDENTITY.subtitle,
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

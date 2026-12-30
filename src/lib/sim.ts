@@ -453,9 +453,9 @@ export function grandTotal(subtotal: number, discount: number): number {
   return Math.max(0, subtotal - Math.max(0, discount));
 }
 
-/** Head tags for a signed-in screen. */
+/** Head tags for a signed-in screen. Judul tab memakai identitas aplikasi saja. */
 export function pageHead(title: string, description: string) {
-  const full = `${title} — SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)`;
+  const full = "SI - MAS (Sistem Informasi Manajemen Asrama Haji Jakarta)";
   return {
     meta: [
       { title: full },

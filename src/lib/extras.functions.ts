@@ -6,6 +6,7 @@ import type { FacilityRates } from "./facility-rates";
 import { reservationGuestSchema, reservationLineSchema } from "./reservation-input";
 import {
   applyInventoryOp,
+  getAppIdentity,
   getInventoryDocs,
   getMaintPhotos,
   getPeriodPrices,
@@ -46,6 +47,9 @@ const invLine = z.object({
   batch: str(60),
   expiry: str(10),
 });
+
+/** Identitas aplikasi, dapat dibaca sebelum masuk. */
+export const identityGet = createServerFn({ method: "GET" }).handler(async () => getAppIdentity());
 
 /** Payment methods and ID types, readable by every signed-in officer. */
 export const refGet = createServerFn({ method: "GET" })

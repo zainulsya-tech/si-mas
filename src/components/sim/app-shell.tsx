@@ -21,6 +21,7 @@ import { useTaskCounts } from "@/hooks/use-task-counts";
 import { audit, db, type Row } from "@/lib/db";
 import { fmtDateTime, roleLabel } from "@/lib/sim";
 import { useRefLists } from "@/hooks/use-refs";
+import { useAppIdentity } from "@/hooks/use-app-identity";
 import { cn } from "@/lib/utils";
 import { CRUMBS, NAV, isNavActive, isPathActive, type NavItem, type NavLeaf, type To } from "./nav";
 import { ExportPreviewProvider } from "./export-preview";
@@ -44,6 +45,7 @@ function visibleNav(me: Me): NavItem[] {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  const identity = useAppIdentity();
   const { data: me } = useMe();
   const { roles: roleList } = useRefLists();
   const labelOf = (r: string | null | undefined) => roleLabel(r, roleList);
@@ -166,8 +168,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
           <img src={"/logo.png"} alt="" width={36} height={36} className="h-8 w-8 shrink-0 rounded-md bg-paper/90 object-contain p-0.5 sm:h-9 sm:w-9" />
           <div className="min-w-0 leading-tight">
-            <p className="truncate text-sm font-bold sm:text-base">SI - MAS</p>
-            <p className="truncate text-[11px] opacity-75">Sistem Informasi Manajemen Asrama Haji Jakarta</p>
+            <p className="truncate text-sm font-bold sm:text-base">{identity.name}</p>
+            <p className="truncate text-[11px] opacity-75">{identity.subtitle}</p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5 sm:ml-auto sm:gap-1">
@@ -257,7 +259,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SheetContent side="left" className="flex w-72 max-w-[85vw] flex-col border-sidebar-border bg-sidebar p-0 text-sidebar-foreground">
           <SheetHeader className="shrink-0 p-4">
             <SheetTitle className="text-sidebar-foreground">Menu utama</SheetTitle>
-            <SheetDescription className="text-sidebar-foreground/70">ASRAMA HAJI JAKARTA</SheetDescription>
+            <SheetDescription className="text-sidebar-foreground/70">{identity.subtitle}</SheetDescription>
             {me && me.roles.length > 1 && (
               <div className="mt-2">
                 <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/55">Peran aktif</p>

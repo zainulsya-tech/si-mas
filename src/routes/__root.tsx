@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -14,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useAppIdentity } from "@/hooks/use-app-identity";
 
 function NotFoundComponent() {
   return (
@@ -140,8 +142,22 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+      <DocumentIdentity />
       <Outlet />
       <Toaster position="top-right" richColors />
     </QueryClientProvider>
   );
+}
+
+/** Menyamakan judul tab dan deskripsi dengan identitas dari Pengaturan Sistem. */
+function DocumentIdentity() {
+  const identity = useAppIdentity();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  useEffect(() => {
+    document.title = identity.title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", identity.subtitle);
+    document.querySelector('meta[property="og:title"]')?.setAttribute("content", identity.title);
+    document.querySelector('meta[property="og:description"]')?.setAttribute("content", identity.subtitle);
+  }, [identity.title, identity.subtitle, pathname]);
+  return null;
 }
