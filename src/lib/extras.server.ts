@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { DEFAULT_ROLE_LIST, ID_TYPES, PAY_METHOD } from "./sim";
 import { normalizeChecklists, type ChecklistLists } from "./daily-cleaning";
 import { mergeFacilityRates, normalizeFacilityRates, type FacilityRates } from "./facility-rates";
-import { IDENTITY_KEYS, identityFromMap, type AppIdentity } from "./app-identity";
+import { IDENTITY_KEYS, PUBLIC_SETTING_DEFAULTS, PUBLIC_SETTING_KEYS, SESSION_HOURS_KEY, identityFromMap, type AppIdentity } from "./app-identity";
 
 export type RefKind = "pay_methods" | "id_types" | "checklists" | "roles";
 
@@ -298,13 +298,23 @@ export async function getRefData(sb?: unknown): Promise<{ pay_methods: RefItem[]
   };
 }
 
-/** Identitas aplikasi (nama, judul tab, subjudul, kementerian, footer) untuk semua halaman, termasuk halaman masuk. */
+/** Identitas aplikasi (nama, judul tab, subjudul, kementerian, footer, batas sesi) untuk semua halaman, termasuk halaman masuk. */
 export async function getAppIdentity(): Promise<AppIdentity> {
-  const keys = Object.values(IDENTITY_KEYS);
+  const keys = [...Object.values(IDENTITY_KEYS), SESSION_HOURS_KEY];
   const { data } = await clientOf(undefined).from("app_settings").select("key,value").in("key", keys);
   const map: Record<string, string> = {};
   for (const row of (data ?? []) as { key: string; value: string }[]) map[row.key] = row.value;
   return identityFromMap(map);
+}
+
+/** Pengaturan instansi, rekening, dan kebijakan; nilai kosong memakai bawaan. */
+export async function getPublicSettings(): Promise<Record<string, string>> {
+  const { data } = await clientOf(undefined).from("app_settings").select("key,value").in("key", PUBLIC_SETTING_KEYS);
+  const map: Record<string, string> = { ...PUBLIC_SETTING_DEFAULTS };
+  for (const row of (data ?? []) as { key: string; value: string }[]) {
+    if (typeof row.value === "string" && row.value.trim() !== "") map[row.key] = row.value;
+  }
+  return map;
 }
 
 export async function saveFacilityRates(rates: FacilityRates, baseRev: string | undefined, sb?: unknown) {

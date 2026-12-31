@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { CalendarDays, Check, Download, Eye, LogIn, LogOut, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, ClipboardCheck, Download, Eye, LogIn, LogOut, Pencil, Plus, Printer, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { facilityRateOf, isMeetingKind, manasikLabel, MANASIK_CATEGORIES, type M
 import { reservationUpdate } from "@/lib/extras.functions";
 import { cn } from "@/lib/utils";
 import { useMe } from "@/hooks/use-me";
+import { useAppSettings } from "@/hooks/use-app-settings";
 import { DataTable, Field, PageHeader, Panel, PrintHeader, SelectBox, StatusBadge, roomCardClass, type Col } from "./kit";
 import { UnitPicker } from "./unit-picker";
 import { useExportPreview } from "./export-preview";
@@ -245,8 +246,10 @@ function ItemDialog({ item, rooms, facilities, pax, otherRoomLines, available, o
   if (!item || !draft) return <Dialog open={false} onOpenChange={onClose} />;
   const source = item.tab === "KAMAR" ? rooms : facilities.filter((f) => f.kind === item.tab);
   const unit = source.find((u) => u.id === unitId);
-  const validDates = !!draft.start_date && !!draft.end_date && draft.end_date >= draft.start_date;
-  const isAvailable = unit && validDates ? available(unit, draft.start_date, draft.end_date, item.key) : false;
+  const transitSingle = item.tab === "KAMAR" && draft.transit;
+  const effectiveEnd = transitSingle ? draft.start_date : draft.end_date;
+  const validDates = !!draft.start_date && !!effectiveEnd && effectiveEnd >= draft.start_date;
+  const isAvailable = unit && validDates ? available(unit, draft.start_date, effectiveEnd, item.key) : false;
   const isRoom = item.tab === "KAMAR";
   const tabKey = item.tab;
   const meeting = isMeetingKind(tabKey);
@@ -329,7 +332,7 @@ function ItemDialog({ item, rooms, facilities, pax, otherRoomLines, available, o
       </DialogFooter>
     </DialogContent></Dialog>;
   }
-  const nights = unitsFor(item.tab, draft.start_date, draft.end_date);
+  const nights = unitsFor(item.tab, draft.start_date, effectiveEnd);
   const unitPrice = unit ? priceOf(unit) : 0;
   const singlePick = bedCapacity(pax, unit ? [...otherRoomLines, { room_id: unit.id, capacity: Number(unit.capacity ?? 0), start_date: draft.start_date, end_date: draft.end_date }] : otherRoomLines);
   const singleVerdict = bedVerdict(singlePick.diff);
@@ -340,12 +343,12 @@ function ItemDialog({ item, rooms, facilities, pax, otherRoomLines, available, o
       const label = isRoom ? (ROOM_STATUS[status] ?? status) : (FACILITY_STATUS[status] ?? status);
       return toast.error(!unitReady(unit.status) ? `Unit belum siap dipakai (${label}).` : "Unit sudah terpakai pada rentang tersebut.");
     }
-    onSave({ ...draft, key: draft.key || crypto.randomUUID(), nights, price: unitPrice, total: unitPrice * nights });
+    onSave({ ...draft, end_date: effectiveEnd, key: draft.key || crypto.randomUUID(), nights, price: unitPrice, total: unitPrice * nights });
     return;
   };
   return <Dialog open onOpenChange={(o) => !o && onClose()}><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>{item.key ? "Ubah" : "Tambah"} Pemakaian</DialogTitle><DialogDescription>Ketersediaan diperiksa terhadap reservasi aktif.</DialogDescription></DialogHeader><div className="grid grid-cols-1 gap-3">
     <UnitPicker key={`single-${item.key}-${item.tab}`} units={source} tab={item.tab} validDates={validDates} priceOf={priceOf} isFree={(u) => available(u, draft.start_date, draft.end_date, item.key)} initialBuilding={draft.building_code || "ALL"} selectedId={unitId} onSelect={choose} />
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Mulai" required><Input aria-label="Mulai" type="date" value={draft.start_date} onChange={(e) => setDraft({ ...draft, start_date: e.target.value })} /></Field><Field label="Selesai" required><Input aria-label="Selesai" type="date" value={draft.end_date} min={draft.start_date} onChange={(e) => setDraft({ ...draft, end_date: e.target.value })} /></Field></div>
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="Mulai" required><Input aria-label="Mulai" type="date" value={draft.start_date} onChange={(e) => setDraft({ ...draft, start_date: e.target.value, ...(item.tab === "KAMAR" && draft.transit ? { end_date: e.target.value } : {}) })} /></Field><Field label="Selesai" required><Input aria-label="Selesai" type="date" value={effectiveEnd} min={draft.start_date} onChange={(e) => setDraft({ ...draft, end_date: e.target.value < draft.start_date ? draft.start_date : e.target.value, transit: false })} /></Field></div>
     {(meeting || manasik) && (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {meeting && <Field label="Durasi pakai" required><SelectBox label="Durasi pakai" value={duration} onChange={onDuration} options={[{ value: "8", label: "8 jam" }, { value: "12", label: "12 jam" }]} /></Field>}
@@ -353,13 +356,13 @@ function ItemDialog({ item, rooms, facilities, pax, otherRoomLines, available, o
       </div>
     )}
     {unit && <div className={`rounded-lg border p-3 text-sm ${isAvailable ? "border-success/30 bg-success/10" : "border-destructive/30 bg-destructive/10"}`}><b>{isAvailable ? "Unit tersedia" : "Unit tidak tersedia"}</b><p>{nights} {item.tab === "KAMAR" ? "malam" : "hari"} × {rupiah(unitPrice)} = <b>{rupiah(unitPrice * nights)}</b></p>{item.tab === "KAMAR" && <p className="mt-1 text-xs text-muted-foreground">Peserta {pax} org · {singlePick.rooms} kamar terpilih · Kapasitas tempat tidur {singlePick.beds} org · <span className={cn("font-semibold", singleVerdict.cls)}>{singleVerdict.text}</span></p>}</div>}
-    {item.tab === "KAMAR" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.transit} onChange={(e) => setDraft({ ...draft, transit: e.target.checked })} /> Transit</label>}
+    {item.tab === "KAMAR" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.transit} onChange={(e) => setDraft({ ...draft, transit: e.target.checked, ...(e.target.checked ? { end_date: draft.start_date } : {}) })} /> Transit (1 hari)</label>}
   </div><DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={submit}>Simpan baris</Button></DialogFooter></DialogContent></Dialog>;
 }
 
 export function ReservationList() {
   const { data: me } = useMe(); const qc = useQueryClient();
-  const [search, setSearch] = useState(""); const [tab, setTab] = useState("AKTIF"); const [category, setCategory] = useState("ALL"); const [pay, setPay] = useState("ALL"); const [fCode, setFCode] = useState(""); const [fGuest, setFGuest] = useState(""); const [fPhone, setFPhone] = useState(""); const [picks, setPicks] = useState<string[]>([]); const [page, setPage] = useState(1); const [size, setSize] = useState(25); const [selected, setSelected] = useState<Row | null>(null); const [payment, setPayment] = useState<Row | null>(null); const [cancel, setCancel] = useState<Row | null>(null); const [alloc, setAlloc] = useState<Row | null>(null); const [confirm, setConfirm] = useState<{ title: string; detail: string; action: string; run: () => Promise<void> } | null>(null); const { openExcel, openPdf } = useExportPreview();
+  const [search, setSearch] = useState(""); const [tab, setTab] = useState("AKTIF"); const [category, setCategory] = useState("ALL"); const [pay, setPay] = useState("ALL"); const [fCode, setFCode] = useState(""); const [fGuest, setFGuest] = useState(""); const [fPhone, setFPhone] = useState(""); const [picks, setPicks] = useState<string[]>([]); const [page, setPage] = useState(1); const [size, setSize] = useState(25); const [selected, setSelected] = useState<Row | null>(null); const [payment, setPayment] = useState<Row | null>(null); const [cancel, setCancel] = useState<Row | null>(null); const [alloc, setAlloc] = useState<Row | null>(null);   const [confirm, setConfirm] = useState<{ title: string; detail: string; action: string; run: () => Promise<void> } | null>(null); const { openExcel, openPdf } = useExportPreview(); const settings = useAppSettings();
   const q = useQuery({ queryKey: ["reservations", "management"], queryFn: () => fetchAll(() => db("reservations").select("*, reservation_items(*), payments(*)").order("created_at", { ascending: false })) });
   const all = q.data ?? [];
   const statusOfTab = (r: Row, t: string) => t === "SEMUA" ? true : t === "AKTIF" ? ["BOOKING", "CHECKIN"].includes(String(r.status)) : t === "SELESAI" ? r.status === "CHECKOUT" : r.status === "BATAL";
@@ -441,6 +444,39 @@ export function ReservationList() {
       }
     }
     await apply(r, action);
+  };
+  const deletePermanent = async (r: Row): Promise<void> => {
+    const res = await db("reservations").delete().eq("id", r.id).select("id");
+    if (res.error || (res.data ?? []).length === 0) {
+      toast.error("Reservasi gagal dihapus permanen. Periksa hak akses Anda.");
+      return;
+    }
+    await audit("HAPUS", "Reservasi", `${r.code} · ${r.guest_name} (hapus permanen)`);
+    toast.success(`Reservasi ${r.code} dihapus permanen.`);
+    void qc.invalidateQueries();
+  };
+  const requestClearance = async (r: Row): Promise<void> => {
+    const items = (r.reservation_items ?? []) as Row[];
+    if (!items.length) {
+      toast.error("Belum ada unit yang dapat diperiksa.");
+      return;
+    }
+    const ex = await db("clearances").select("unit_code").eq("reservation_id", r.id);
+    const have = new Set(((ex.data ?? []) as Row[]).map((x) => String(x.unit_code ?? "-")));
+    const rows = items.filter((x) => !have.has(String(x.unit_code ?? "-"))).map((x) => ({ reservation_id: r.id, unit_code: x.unit_code ?? "-" }));
+    if (!rows.length && !ex.error) {
+      toast.info("Semua unit sudah masuk daftar pemeriksaan check-out.");
+      return;
+    }
+    const list = rows.length ? rows : items.map((x) => ({ reservation_id: r.id, unit_code: x.unit_code ?? "-" }));
+    const ins = await db("clearances").insert(list);
+    if (ins.error) {
+      toast.error("Permintaan cek gagal disimpan. Periksa hak akses Anda.");
+      return;
+    }
+    await audit("MINTA CEK", "Check-out", `${r.code} · ${list.length} unit`);
+    toast.success(`${list.length} unit dimasukkan ke daftar pemeriksaan check-out.`);
+    void qc.invalidateQueries();
   };
   const exportSheet = () => {
     const filter = `Filter: ${tab === "SEMUA" ? "Semua status" : tab === "AKTIF" ? "Aktif" : tab === "SELESAI" ? "Selesai" : "Dibatalkan"}${category !== "ALL" ? ` · Kategori: ${CATEGORY[category]}` : ""}${pay !== "ALL" ? ` · Pembayaran: ${pay === "LUNAS" ? "Lunas" : "Belum lunas"}` : ""}${search.trim() ? ` · Pencarian: ${search.trim()}` : ""}`;
@@ -540,7 +576,7 @@ export function ReservationList() {
       ],
       note: [
         `Terbilang: ${terbilang(total)}`,
-        "Pembayaran melalui rekening penampung resmi — Bank : Bank Syariah Indonesia (BSI); No. Rek. : Hubungi Bagian Keuangan; Atas nama : RPL BLU UPT Asrama Haji Jakarta.",
+        `Pembayaran melalui rekening penampung resmi — Bank : ${settings["bank.name"] || "Hubungi Bagian Keuangan"}; No. Rek. : ${settings["bank.account"] || "Hubungi Bagian Keuangan"}; Atas nama : ${settings["bank.holder"] || "RPL BLU UPT Asrama Haji Jakarta"}.`,
         `Cantumkan nomor ${inv} pada berita transfer. Pembayaran sah dibuktikan dengan kwitansi KWT bernomor.`,
         `Verifikasi keaslian: ${origin}/verifikasi (masukkan nomor ${inv}).`,
       ].join("\n"),
@@ -647,7 +683,7 @@ export function ReservationList() {
         </div>
       </div>
     </Panel>
-    <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{selected?.code}</DialogTitle><DialogDescription>{selected?.guest_name} · {selected?.phone}</DialogDescription></DialogHeader>{selected && <div className="space-y-4"><div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4"><span>{selected.kind === "ROMBONGAN" ? "PIC / Koordinator" : "PIC"}<br /><b>{selected.pic_name || "-"}</b></span><span>Peserta<br /><b>{selected.pax_count}</b></span>{selected.kind === "ROMBONGAN" && <span>No. Kloter / Surat<br /><b>{selected.letter_no || "-"}</b></span>}<span>Status<br /><StatusBadge value={String(selected.status)} labels={RES_STATUS} /></span><span>Total<br /><b>{rupiah(selected.total)}</b></span><span>Sisa<br /><b>{rupiah(dueOf(selected))}</b></span></div><DataTable cols={[{ key: "unit_code", header: "Unit" }, { key: "service_name", header: "Layanan" }, { key: "start_date", header: "Mulai", render: (r) => fmtDate(r.start_date) }, { key: "end_date", header: "Selesai", render: (r) => fmtDate(r.end_date) }, { key: "total", header: "Total", render: (r) => rupiah(r.total) }]} rows={selected.reservation_items ?? []} /><DataTable cols={[{ key: "receipt_no", header: "Kwitansi" }, { key: "paid_at", header: "Tanggal", render: (r) => fmtDate(r.paid_at) }, { key: "method", header: "Metode", render: (r) => PAY_METHOD[r.method] ?? r.method }, { key: "amount", header: "Jumlah", render: (r) => rupiah(r.amount) }]} rows={selected.payments ?? []} empty="Belum ada pembayaran." /><p className="whitespace-pre-wrap text-sm text-muted-foreground">{selected.notes}</p></div>}<DialogFooter className="flex-wrap"><div className="mr-auto flex flex-wrap gap-2">{selected && ["BOOKING", "CHECKIN"].includes(String(selected.status)) && me?.can("reservation.update") && <Link to="/reservasi/$id/ubah" params={{ id: String(selected.id) }}><Button size="sm" variant="outline"><Pencil /> Ubah</Button></Link>}{selected?.status === "BOOKING" && selected.kind === "ROMBONGAN" && me?.can("reservation.update") && <Button size="sm" variant="outline" onClick={() => { const r = selected; setSelected(null); setAlloc(r); }}><Pencil /> Alokasi kamar</Button>}{selected && me?.can("payment.create") && selected.status !== "BATAL" && <Button size="sm" variant="outline" onClick={() => { const r = selected; setSelected(null); setPayment(r); }}>Bayar</Button>}{selected?.status === "BOOKING" && me?.can("reservation.checkin") && <Button size="sm" onClick={() => { const r = selected; setSelected(null); void mutate(r, "CHECKIN"); }}><LogIn /> {selected.kind === "ROMBONGAN" ? "Check-in rombongan" : "Check-in"}</Button>}{selected?.status === "CHECKIN" && me?.can("reservation.checkout") && <Button size="sm" onClick={() => { const r = selected; setSelected(null); void mutate(r, "CHECKOUT"); }}><LogOut /> Check-out</Button>}{selected && ["BOOKING", "CHECKIN"].includes(String(selected.status)) && me?.can("reservation.cancel") && <Button size="sm" variant="outline" onClick={() => { const r = selected; setSelected(null); setCancel(r); }}><X /> Batalkan</Button>}</div><Button variant="outline" onClick={() => selected && openPdf(detailSheet(selected))}><Printer /> Cetak Invoice</Button><Button onClick={() => setSelected(null)}>Tutup</Button></DialogFooter></DialogContent></Dialog>
+    <Dialog open={!!selected} onOpenChange={(o) => !o && setSelected(null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{selected?.code}</DialogTitle><DialogDescription>{selected?.guest_name} · {selected?.phone}</DialogDescription></DialogHeader>{selected && <div className="space-y-4"><div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4"><span>{selected.kind === "ROMBONGAN" ? "PIC / Koordinator" : "PIC"}<br /><b>{selected.pic_name || "-"}</b></span><span>Peserta<br /><b>{selected.pax_count}</b></span>{selected.kind === "ROMBONGAN" && <span>No. Kloter / Surat<br /><b>{selected.letter_no || "-"}</b></span>}<span>Status<br /><StatusBadge value={String(selected.status)} labels={RES_STATUS} /></span><span>Total<br /><b>{rupiah(selected.total)}</b></span><span>Sisa<br /><b>{rupiah(dueOf(selected))}</b></span></div><DataTable cols={[{ key: "unit_code", header: "Unit" }, { key: "service_name", header: "Layanan" }, { key: "start_date", header: "Mulai", render: (r) => fmtDate(r.start_date) }, { key: "end_date", header: "Selesai", render: (r) => fmtDate(r.end_date) }, { key: "total", header: "Total", render: (r) => rupiah(r.total) }]} rows={selected.reservation_items ?? []} /><DataTable cols={[{ key: "receipt_no", header: "Kwitansi" }, { key: "paid_at", header: "Tanggal", render: (r) => fmtDate(r.paid_at) }, { key: "method", header: "Metode", render: (r) => PAY_METHOD[r.method] ?? r.method }, { key: "amount", header: "Jumlah", render: (r) => rupiah(r.amount) }]} rows={selected.payments ?? []} empty="Belum ada pembayaran." /><p className="whitespace-pre-wrap text-sm text-muted-foreground">{selected.notes}</p></div>}<DialogFooter className="flex-wrap"><div className="mr-auto flex flex-wrap gap-2">{selected && ["BOOKING", "CHECKIN"].includes(String(selected.status)) && me?.can("reservation.update") && <Link to="/reservasi/$id/ubah" params={{ id: String(selected.id) }}><Button size="sm" variant="outline"><Pencil /> Ubah</Button></Link>}{selected?.status === "BOOKING" && selected.kind === "ROMBONGAN" && me?.can("reservation.update") && <Button size="sm" variant="outline" onClick={() => { const r = selected; setSelected(null); setAlloc(r); }}><Pencil /> Alokasi kamar</Button>}{selected && me?.can("payment.create") && selected.status !== "BATAL" && <Button size="sm" variant="outline" onClick={() => { const r = selected; setSelected(null); setPayment(r); }}>Bayar</Button>}{selected?.status === "BOOKING" && me?.can("reservation.checkin") && <Button size="sm" onClick={() => { const r = selected; setSelected(null); void mutate(r, "CHECKIN"); }}><LogIn /> {selected.kind === "ROMBONGAN" ? "Check-in rombongan" : "Check-in"}</Button>}{selected?.status === "CHECKIN" && me?.can("reservation.checkout") && <Button size="sm" onClick={() => { const r = selected; setSelected(null); void mutate(r, "CHECKOUT"); }}><LogOut /> Check-out</Button>}{selected?.status === "CHECKIN" && me?.can("clearance.request") && <Button size="sm" variant="outline" onClick={() => { const r = selected; void requestClearance(r); }}><ClipboardCheck /> Minta cek unit</Button>}{selected && ["BOOKING", "CHECKIN"].includes(String(selected.status)) && me?.can("reservation.cancel") && <Button size="sm" variant="outline" onClick={() => { const r = selected; setSelected(null); setCancel(r); }}><X /> Batalkan</Button>}{selected?.status === "BATAL" && me?.can("reservation.delete") && <Button size="sm" variant="outline" className="text-destructive hover:text-destructive" onClick={() => { const r = selected; setSelected(null); setConfirm({ title: "Hapus permanen reservasi?", detail: `${r.code} beserta rincian unit, pembayaran, dan pemeriksaan check-out akan dihapus. Tindakan ini tidak bisa dibatalkan.`, action: "Hapus permanen", run: () => deletePermanent(r) }); }}><Trash2 /> Hapus permanen</Button>}</div><Button variant="outline" onClick={() => selected && openPdf(detailSheet(selected))}><Printer /> Cetak Invoice</Button><Button onClick={() => setSelected(null)}>Tutup</Button></DialogFooter></DialogContent></Dialog>
     <PaymentDialog reservation={payment} onClose={() => setPayment(null)} onSaved={() => { setPayment(null); void qc.invalidateQueries(); }} />
     <AllocDialog reservation={alloc} onClose={() => setAlloc(null)} onSaved={() => { setAlloc(null); void qc.invalidateQueries(); }} />
     <AlertDialog open={!!cancel} onOpenChange={(o) => !o && setCancel(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Batalkan reservasi?</AlertDialogTitle><AlertDialogDescription>{cancel?.code} akan berstatus Dibatalkan dan unit kembali tersedia.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Kembali</AlertDialogCancel><AlertDialogAction onClick={() => cancel && void mutate(cancel, "BATAL")}>Batalkan reservasi</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

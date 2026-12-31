@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banknote, FileText, RefreshCw } from "lucide-react";
+import { Banknote, FileText, RefreshCw, Undo2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useMe } from "@/hooks/use-me";
-import { db, fetchAll, type Row } from "@/lib/db";
+import { audit, db, fetchAll, type Row } from "@/lib/db";
 import { PAY_METHOD, RES_STATUS, fmtDate, num, rupiah } from "@/lib/sim";
 import { DataTable, Field, PageHeader, Panel, SelectBox, StatusBadge, type Col } from "./kit";
 import { PaymentDialog } from "./reservations";
@@ -21,6 +23,7 @@ export function FinancePage() {
   const [search, setSearch] = useState("");
   const [scope, setScope] = useState("BELUM");
   const [payTarget, setPayTarget] = useState<Row | null>(null);
+  const [voiding, setVoiding] = useState<Row | null>(null);
 
   const billsQ = useQuery({
     queryKey: ["finance", "bills"],
@@ -75,7 +78,29 @@ export function FinancePage() {
     { key: "method", header: "Metode", render: (r) => PAY_METHOD[String(r.method ?? "")] ?? r.method },
     { key: "amount", header: "Jumlah", render: (r) => rupiah(Number(r.amount ?? 0)) },
     { key: "note", header: "Keterangan", render: (r) => r.note || "-" },
+    ...(me?.can("payment.void")
+      ? [{
+          key: "aksi",
+          header: "Aksi",
+          className: "text-right",
+          render: (r: Row) => <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setVoiding(r)}><Undo2 /> Void</Button>,
+        }]
+      : []),
   ];
+
+  const doVoid = async () => {
+    if (!voiding) return;
+    const target = voiding;
+    const res = await db("payments").delete().eq("id", target.id).select("id");
+    if (res.error || (res.data ?? []).length === 0) {
+      toast.error("Kwitansi gagal di-void. Periksa hak akses Anda.");
+    } else {
+      await audit("VOID", "Kwitansi", `${target.receipt_no} · ${rupiah(Number(target.amount ?? 0))}`);
+      toast.success(`Kwitansi ${target.receipt_no} di-void. Sisa tagihan reservasi diperbarui.`);
+      void qc.invalidateQueries();
+    }
+    setVoiding(null);
+  };
 
   return (
     <>
@@ -109,6 +134,20 @@ export function FinancePage() {
         onClose={() => setPayTarget(null)}
         onSaved={() => { setPayTarget(null); void qc.invalidateQueries({ queryKey: ["finance"] }); void qc.invalidateQueries({ queryKey: ["reservations"] }); }}
       />
+      <AlertDialog open={!!voiding} onOpenChange={(o) => !o && setVoiding(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Void kwitansi {voiding?.receipt_no}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pembayaran {rupiah(Number(voiding?.amount ?? 0))} untuk reservasi {voiding?.code} akan dihapus dan sisa tagihan reservasi bertambah kembali. Tindakan ini tercatat di jejak audit.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void doVoid()}>Void kwitansi</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

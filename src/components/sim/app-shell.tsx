@@ -26,8 +26,6 @@ import { cn } from "@/lib/utils";
 import { CRUMBS, NAV, isNavActive, isPathActive, type NavItem, type NavLeaf, type To } from "./nav";
 import { ExportPreviewProvider } from "./export-preview";
 
-const SESSION_MAX_MS = 12 * 60 * 60 * 1000;
-
 function allowed(me: Me, n: { perm?: string; anyPerm?: string[] }) {
   return (!n.perm || me.can(n.perm)) && (!n.anyPerm || n.anyPerm.some(me.can));
 }
@@ -58,6 +56,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mobile, setMobile] = useState(false);
 
   useEffect(() => {
+    document.title = identity.title;
+  }, [identity.title]);
+  useEffect(() => {
     const d = localStorage.getItem("sim.theme") === "dark";
     setDark(d);
     document.documentElement.classList.toggle("dark", d);
@@ -85,11 +86,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   signOutRef.current = signOut;
 
   // Sessions end after 12 hours, or when the browser was closed without "Ingat sesi saya".
+  const sessionHours = identity.sessionHours;
   useEffect(() => {
+    const maxMs = sessionHours * 60 * 60 * 1000;
     const check = () => {
       const at = Number(localStorage.getItem("sim.loginAt") ?? 0);
       const fresh = sessionStorage.getItem("sim.tab") === "1";
-      if (at && Date.now() - at > SESSION_MAX_MS) void signOutRef.current("Sesi berakhir setelah 12 jam. Silakan masuk kembali.");
+      if (at && Date.now() - at > maxMs) void signOutRef.current(`Sesi berakhir setelah ${sessionHours} jam. Silakan masuk kembali.`);
       else if (at && !fresh && localStorage.getItem("sim.remember") === "0")
         void signOutRef.current("Sesi sebelumnya sudah ditutup. Silakan masuk kembali.");
       else {
@@ -104,7 +107,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const t = setInterval(check, 5 * 60 * 1000);
     window.addEventListener("focus", check);
     return () => { clearInterval(t); window.removeEventListener("focus", check); };
-  }, []);
+  }, [sessionHours]);
 
   const chatReadKey = me ? `sim.chatRead.${me.id}` : "";
   useEffect(() => {

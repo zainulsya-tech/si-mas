@@ -10,6 +10,7 @@ import {
   getInventoryDocs,
   getMaintPhotos,
   getPeriodPrices,
+  getPublicSettings,
   getRefData,
   replaceReservation,
   saveFacilityRates,
@@ -50,6 +51,11 @@ const invLine = z.object({
 
 /** Identitas aplikasi, dapat dibaca sebelum masuk. */
 export const identityGet = createServerFn({ method: "GET" }).handler(async () => getAppIdentity());
+
+/** Pengaturan instansi, rekening, dan kebijakan untuk layar yang membutuhkannya. */
+export const settingsGet = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => getPublicSettings());
 
 /** Payment methods and ID types, readable by every signed-in officer. */
 export const refGet = createServerFn({ method: "GET" })

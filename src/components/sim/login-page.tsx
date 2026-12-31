@@ -81,6 +81,9 @@ export function LoginPage() {
   }, []);
 
   useEffect(() => {
+    document.title = identity.title;
+  }, [identity.title]);
+  useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
       if (data.session) void navigate({ to: "/dasbor", replace: true });
     });
@@ -291,7 +294,7 @@ export function LoginPage() {
                   <span className="text-xs leading-snug">
                     <span className="block font-semibold">Ingat sesi saya</span>
                     <span className="login-remember-hint block text-ink-muted">
-                      Sesi dibatasi maksimal 12 jam — aman untuk komputer bersama/kantor.
+                      Sesi dibatasi maksimal {identity.sessionHours} jam — aman untuk komputer bersama/kantor.
                     </span>
                   </span>
               </label>

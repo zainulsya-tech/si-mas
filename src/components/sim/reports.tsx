@@ -283,8 +283,8 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
       return {
         rows,
         cols: [...detailCols, { key: "unit_status", header: "Status Unit", render: (r: Row) => r.unit_status }, { key: "status", header: "Status", render: (r) => <StatusBadge value={r.res_status ?? "BOOKING"} labels={RES_STATUS} /> }],
-        headers: [...detailHeaders, "Status Unit"],
-        values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total, r.unit_status],
+        headers: [...detailHeaders, "Status Unit", "Status"],
+        values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total, r.unit_status, RES_STATUS[String(r.res_status ?? "")] ?? r.res_status ?? "-"],
       };
     }
     if (active === "Ringkasan Zona") {
