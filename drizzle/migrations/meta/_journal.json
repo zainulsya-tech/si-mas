@@ -99,6 +99,13 @@
       "when": 1798699990395,
       "tag": "0013_lock_role_list_setting_to_rbac_managers",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798700231706,
+      "tag": "0014_manasik_bill_follows_participant_count",
+      "breakpoints": true
     }
   ]
 }

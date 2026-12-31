@@ -34,3 +34,4 @@ use the editor.
 - Reservation money (`paid`, `subtotal`, `total`, line `price`/`nights`/`total`) and author display names are set by database triggers; app code sends them only as hints and never relies on its own values, so a crafted request cannot change a bill.
 - Edits that lower a bill (larger discount, fewer manasik participants) require `checkout.override`, checked in both the database trigger and `reservationUpdate`, because the server path writes with the service role.
 - Row timestamps (`created_at`) on staff-written logs are pinned by the `pin_created_at` trigger; never trust a client-sent time for ordering or history.
+- Per-person (manasik) lines are always priced as master tariff × the reservation's current `pax_count`, and are repriced by trigger when the count changes; a sent price is never kept for them.
