@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
-import { CATEGORY, FACILITY_STATUS, PAY_METHOD, RES_STATUS, RES_TABS, ROOM_STATUS, addDays, diffDays, fmtDate, fmtDateLong, fmtDateTimeWIB, grandTotal, invoiceNo, num, occupiesOn, officialDocNo, opts, overlaps, rupiah, terbilang, todayWIB, unitBlocked, unitReady, unitsFor, type ResTab } from "@/lib/sim";
+import { CATEGORY, FACILITY_STATUS, PAY_METHOD, RES_STATUS, RES_TABS, ROOM_STATUS, addDays, bedCapacity, diffDays, fmtDate, fmtDateLong, fmtDateTimeWIB, grandTotal, invoiceNo, num, occupiesOn, officialDocNo, opts, overlaps, rupiah, terbilang, todayWIB, unitBlocked, unitReady, unitsFor, type BedLine, type ResTab } from "@/lib/sim";
 import { usePeriodPrices, useRefLists } from "@/hooks/use-refs";
 import { facilityRateOf, isMeetingKind, manasikLabel, MANASIK_CATEGORIES, type ManasikCategory } from "@/lib/facility-rates";
 import { reservationUpdate } from "@/lib/extras.functions";
@@ -33,6 +33,14 @@ const RES_LOCK = [
 const STALE_MSG = "Data sudah diubah petugas lain. Muat ulang halaman lalu simpan kembali.";
 type GuestForm = typeof emptyGuest;
 type DraftItem = { key: string; tab: ResTab; start_date: string; end_date: string; nights: number; service_code: string; service_name: string; price: number; total: number; building_code: string; unit_code: string; room_id?: string; facility_id?: string; transit: boolean };
+
+function bedVerdict(diff: number) {
+  return diff > 0
+    ? { text: `kekurangan ${num(diff)} tempat tidur`, cls: "text-warning" }
+    : diff < 0
+      ? { text: `kelebihan ${num(-diff)} tempat tidur`, cls: "text-info" }
+      : { text: "sudah cukup", cls: "text-success" };
+}
 
 const sign2 = () => ({
   place: "Jakarta",
@@ -150,7 +158,7 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
     { key: "start_date", header: "Mulai", render: (r) => fmtDate(r.start_date) },
     { key: "end_date", header: "Selesai", render: (r) => fmtDate(r.end_date) },
     { key: "nights", header: tab === "KAMAR" ? "Malam" : "Hari" },
-    { key: "service", header: "Kode / Nama Layanan", render: (r) => <><b>{r.service_code}</b><span className="block text-xs text-muted-foreground">{r.service_name}</span></> },
+    { key: "service", header: "Kode / Nama Layanan", render: (r) => { const room = r.tab === "KAMAR" && r.room_id ? (roomsQ.data ?? []).find((m) => m.id === r.room_id) : undefined; return <><b>{r.service_code}</b><span className="block text-xs text-muted-foreground">{room ? `${room.room_type} · ${room.bed_type}` : r.service_name}</span></>; } },
     { key: "price", header: "Harga", render: (r) => rupiah(r.price) },
     { key: "total", header: "Total", render: (r) => <b>{rupiah(r.total)}</b> },
     { key: "building_code", header: "Gedung" }, { key: "unit_code", header: "Unit" },
@@ -158,11 +166,12 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
     { key: "aksi", header: "Aksi", render: (r) => <div className="flex gap-1"><Button size="icon-sm" variant="ghost" aria-label="Ubah baris" onClick={() => setEditing(r)}><Pencil /></Button><Button size="icon-sm" variant="ghost" aria-label="Hapus baris" onClick={() => setItems((p) => p.filter((x) => x.key !== r.key))}><Trash2 /></Button></div> },
   ];
   const tabItems = items.filter((x) => x.tab === tab);
-  const roomCap = (x: DraftItem) => Number((roomsQ.data ?? []).find((r) => r.id === x.room_id)?.capacity ?? 0);
-  const roomItems = items.filter((x) => x.tab === "KAMAR");
-  const bedsPicked = roomItems.reduce((s, x) => s + roomCap(x), 0);
+  const roomCap = (roomId?: string) => Number((roomsQ.data ?? []).find((r) => r.id === roomId)?.capacity ?? 0);
+  const roomLines = items.filter((x) => x.tab === "KAMAR").map((x) => ({ key: x.key, room_id: x.room_id, capacity: roomCap(x.room_id), start_date: x.start_date, end_date: x.end_date }));
+  const otherRoomLines = editing && editing.tab === "KAMAR" ? roomLines.filter((x) => x.key !== editing.key) : roomLines;
   const paxNum = Number(guest.pax_count || 0);
-  const otherRoomBeds = editing && editing.tab === "KAMAR" ? bedsPicked - roomCap(editing) : bedsPicked;
+  const bedPick = bedCapacity(paxNum, roomLines);
+  const pickVerdict = bedVerdict(bedPick.diff);
   return <>
     <PageHeader title={editMode ? `Ubah Reservasi ${editQ.data?.code ?? ""}`.trim() : "Buat Reservasi"} description={editMode && editQ.isError ? "Reservasi gagal dimuat." : `Rentang pemakaian: ${range}`}>
       <Link to="/reservasi"><Button variant="outline">Daftar Reservasi</Button></Link>
@@ -199,18 +208,18 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
         <Tabs value={tab} onValueChange={(v) => setTab(v as ResTab)}><TabsList className="mb-4 h-auto flex-wrap">{RES_TABS.map((t) => <TabsTrigger key={t.key} value={t.key}>{t.label}</TabsTrigger>)}</TabsList></Tabs>
         <div className="mb-3 flex flex-wrap gap-2"><Button onClick={() => setEditing({ key: "", tab, start_date: todayWIB(), end_date: tab === "KAMAR" ? todayWIB() : todayWIB(), nights: 1, service_code: "", service_name: "", price: 0, total: 0, building_code: "", unit_code: "", transit: false })}><Plus /> Tambah</Button><Button variant="outline" disabled={!items.some((x) => x.tab === tab)} onClick={() => { const r = items.find((x) => x.tab === tab); if (r) setEditing(r); }}><Pencil /> Ubah</Button><Button variant="outline" disabled={!tabItems.length} onClick={() => setItems((p) => p.filter((x) => x.tab !== tab))}><Trash2 /> Hapus</Button></div>
         <DataTable cols={cols} rows={tabItems} rowKey={(r) => r.key} empty={`Belum ada ${tab === "KAMAR" ? "kamar" : "fasilitas"} dipilih. Klik Tambah.`} />
-        {tab === "KAMAR" && roomItems.length > 0 && paxNum > 0 && (
-          <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm">Peserta <b>{num(paxNum)} org</b> · Kapasitas tempat tidur kamar terpilih <b>{num(bedsPicked)} org</b> · {paxNum - bedsPicked > 0 ? <span className="font-semibold text-warning">kurang {num(paxNum - bedsPicked)} org</span> : paxNum - bedsPicked < 0 ? <span className="font-semibold text-info">lebih {num(bedsPicked - paxNum)} org</span> : <span className="font-semibold text-success">sudah cukup</span>}</p>
+        {tab === "KAMAR" && roomLines.length > 0 && paxNum > 0 && (
+          <p className="mt-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm">Peserta <b>{num(paxNum)} org</b> · Kamar terpilih <b>{num(bedPick.rooms)} kamar</b> · Kapasitas tempat tidur <b>{num(bedPick.beds)} org</b> · <span className={cn("font-semibold", pickVerdict.cls)}>{pickVerdict.text}</span></p>
         )}
         <p className="mt-3 text-sm text-muted-foreground">Draft · {items.length} baris pemakaian · Total Harga <b className="text-foreground">{rupiah(total)}</b></p>
       </Panel>
       </div>
     </div>
-    <ItemDialog item={editing} rooms={roomsQ.data ?? []} facilities={facilitiesQ.data ?? []} pax={Number(guest.pax_count || 1)} roomBedsUsed={otherRoomBeds} available={available} onClose={() => setEditing(null)} onSave={(x) => { setItems((p) => { const found = p.some((i) => i.key === x.key); return found ? p.map((i) => i.key === x.key ? x : i) : [...p, x]; }); setEditing(null); }} onSaveMany={(xs) => { setItems((p) => [...p, ...xs]); setEditing(null); }} />
+    <ItemDialog item={editing} rooms={roomsQ.data ?? []} facilities={facilitiesQ.data ?? []} pax={Number(guest.pax_count || 1)} otherRoomLines={otherRoomLines} available={available} onClose={() => setEditing(null)} onSave={(x) => { setItems((p) => { const found = p.some((i) => i.key === x.key); return found ? p.map((i) => i.key === x.key ? x : i) : [...p, x]; }); setEditing(null); }} onSaveMany={(xs) => { setItems((p) => [...p, ...xs]); setEditing(null); }} />
   </>;
 }
 
-function ItemDialog({ item, rooms, facilities, pax, roomBedsUsed, available, onClose, onSave, onSaveMany }: { item: DraftItem | null; rooms: Row[]; facilities: Row[]; pax: number; roomBedsUsed: number; available: (u: Row, s: string, e: string, except?: string) => boolean; onClose: () => void; onSave: (x: DraftItem) => void; onSaveMany: (xs: DraftItem[]) => void }) {
+function ItemDialog({ item, rooms, facilities, pax, otherRoomLines, available, onClose, onSave, onSaveMany }: { item: DraftItem | null; rooms: Row[]; facilities: Row[]; pax: number; otherRoomLines: BedLine[]; available: (u: Row, s: string, e: string, except?: string) => boolean; onClose: () => void; onSave: (x: DraftItem) => void; onSaveMany: (xs: DraftItem[]) => void }) {
   const [draft, setDraft] = useState<DraftItem | null>(item);
   const [unitId, setUnitId] = useState("");
   const [picks, setPicks] = useState<string[]>([]);
@@ -257,15 +266,6 @@ function ItemDialog({ item, rooms, facilities, pax, roomBedsUsed, available, onC
     const u = source.find((x) => x.id === id);
     if (u) applyUnit(u, dur, cat);
   };
-  /** Selisih jumlah peserta dan kapasitas tempat tidur kamar. */
-  const bedVerdict = (covered: number) => {
-    const d = pax - covered;
-    return d > 0
-      ? { text: `kurang ${d} org`, cls: "text-warning" }
-      : d < 0
-        ? { text: `lebih ${-d} org`, cls: "text-info" }
-        : { text: "sudah cukup", cls: "text-success" };
-  };
   const onDuration = (v: string) => {
     const d: "8" | "12" = v === "12" ? "12" : "8";
     setDuration(d);
@@ -281,13 +281,12 @@ function ItemDialog({ item, rooms, facilities, pax, roomBedsUsed, available, onC
     const useTransit = isRoom && transit;
     const end = useTransit ? draft.start_date : draft.end_date;
     const n = unitsFor(item.tab, draft.start_date, end);
-    const pickedBeds = source.filter((u) => picks.includes(u.id)).reduce((s, u) => s + Number(u.capacity ?? 0), 0);
-    const bulkBeds = roomBedsUsed + pickedBeds;
-    const bulkVerdict = bedVerdict(bulkBeds);
     const freeOf = (u: Row) => validDates && available(u, draft.start_date, end);
+    const chosen = source.filter((u) => picks.includes(u.id) && freeOf(u));
+    const bulkPick = bedCapacity(pax, [...otherRoomLines, ...chosen.map((u) => ({ room_id: u.id, capacity: Number(u.capacity ?? 0), start_date: draft.start_date, end_date: end }))]);
+    const bulkVerdict = bedVerdict(bulkPick.diff);
     const submitBulk = (): void => {
       if (!validDates) { toast.error("Pilih rentang tanggal yang benar."); return; }
-      const chosen = source.filter((u) => picks.includes(u.id) && freeOf(u));
       if (!chosen.length) { toast.error(`Pilih minimal satu ${isRoom ? "kamar" : "fasilitas"} yang tersedia.`); return; }
       onSaveMany(chosen.map((u) => {
         const price = priceOf(u);
@@ -315,7 +314,7 @@ function ItemDialog({ item, rooms, facilities, pax, roomBedsUsed, available, onC
       )}
       <UnitPicker key={`bulk-${item.tab}`} units={source} tab={item.tab} validDates={validDates} priceOf={priceOf} isFree={freeOf} initialBuilding="ALL" bulk picks={picks} onTogglePick={togglePick} />
       <DialogFooter className="items-center sm:justify-between">
-        <div className="mr-auto text-sm text-muted-foreground"><p>{picks.length} dipilih · {n} {isRoom ? "malam" : "hari"}</p>{isRoom && <p className="mt-0.5 text-xs">Peserta {pax} org · Kapasitas kamar terpilih {bulkBeds} org · <span className={cn("font-semibold", bulkVerdict.cls)}>{bulkVerdict.text}</span></p>}</div>
+        <div className="mr-auto text-sm text-muted-foreground"><p>{chosen.length} dipilih · {n} {isRoom ? "malam" : "hari"}</p>{isRoom && <p className="mt-0.5 text-xs">Peserta {pax} org · {bulkPick.rooms} kamar terpilih · Kapasitas tempat tidur {bulkPick.beds} org · <span className={cn("font-semibold", bulkVerdict.cls)}>{bulkVerdict.text}</span></p>}</div>
         <Button variant="outline" onClick={onClose}>Batal</Button>
         <Button onClick={submitBulk} disabled={!picks.length}>Tambahkan</Button>
       </DialogFooter>
@@ -323,8 +322,8 @@ function ItemDialog({ item, rooms, facilities, pax, roomBedsUsed, available, onC
   }
   const nights = unitsFor(item.tab, draft.start_date, draft.end_date);
   const unitPrice = unit ? priceOf(unit) : 0;
-  const singleBeds = roomBedsUsed + Number(unit?.capacity ?? 0);
-  const singleVerdict = bedVerdict(singleBeds);
+  const singlePick = bedCapacity(pax, unit ? [...otherRoomLines, { room_id: unit.id, capacity: Number(unit.capacity ?? 0), start_date: draft.start_date, end_date: draft.end_date }] : otherRoomLines);
+  const singleVerdict = bedVerdict(singlePick.diff);
   const submit = () => {
     if (!unit || !validDates) return toast.error("Pilih unit dan rentang tanggal yang benar.");
     if (!isAvailable) {
@@ -344,7 +343,7 @@ function ItemDialog({ item, rooms, facilities, pax, roomBedsUsed, available, onC
         {manasik && <Field label="Kategori peserta" required><SelectBox label="Kategori peserta" value={manasikCat} onChange={onManasikCat} options={MANASIK_CATEGORIES.map((x) => ({ value: x.value, label: x.label }))} /></Field>}
       </div>
     )}
-    {unit && <div className={`rounded-lg border p-3 text-sm ${isAvailable ? "border-success/30 bg-success/10" : "border-destructive/30 bg-destructive/10"}`}><b>{isAvailable ? "Unit tersedia" : "Unit tidak tersedia"}</b><p>{nights} {item.tab === "KAMAR" ? "malam" : "hari"} × {rupiah(unitPrice)} = <b>{rupiah(unitPrice * nights)}</b></p>{item.tab === "KAMAR" && <p className="mt-1 text-xs text-muted-foreground">Peserta {pax} org · Kapasitas kamar terpilih {singleBeds} org · <span className={cn("font-semibold", singleVerdict.cls)}>{singleVerdict.text}</span></p>}</div>}
+    {unit && <div className={`rounded-lg border p-3 text-sm ${isAvailable ? "border-success/30 bg-success/10" : "border-destructive/30 bg-destructive/10"}`}><b>{isAvailable ? "Unit tersedia" : "Unit tidak tersedia"}</b><p>{nights} {item.tab === "KAMAR" ? "malam" : "hari"} × {rupiah(unitPrice)} = <b>{rupiah(unitPrice * nights)}</b></p>{item.tab === "KAMAR" && <p className="mt-1 text-xs text-muted-foreground">Peserta {pax} org · {singlePick.rooms} kamar terpilih · Kapasitas tempat tidur {singlePick.beds} org · <span className={cn("font-semibold", singleVerdict.cls)}>{singleVerdict.text}</span></p>}</div>}
     {item.tab === "KAMAR" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.transit} onChange={(e) => setDraft({ ...draft, transit: e.target.checked })} /> Transit</label>}
   </div><DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={submit}>Simpan baris</Button></DialogFooter></DialogContent></Dialog>;
 }

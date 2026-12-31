@@ -453,6 +453,39 @@ export function occupiesOn(tab: string, day: string, bStart: string, bEnd: strin
     ? bStart <= day && (day < bEnd || bStart === bEnd)
     : bStart <= day && day <= bEnd;
 }
+/** Satu baris kamar untuk menghitung kapasitas tempat tidur. */
+export type BedLine = { room_id?: string | null | undefined; capacity: number; start_date: string; end_date: string };
+
+/**
+ * Kapasitas tempat tidur per malam dari kamar yang dipilih.
+ * Kamar yang sama dihitung satu kali pada malam yang sama. Nilai yang dipakai
+ * ialah malam dengan tempat tidur paling sedikit, sebab peserta perlu tidur
+ * setiap malam selama rentang reservasi.
+ */
+export function bedCapacity(pax: number, rooms: BedLine[]) {
+  const lines = new Map<string, { id: string; capacity: number; start: string; end: string }>();
+  rooms.forEach((r, i) => {
+    const start = String(r.start_date ?? "");
+    const endRaw = String(r.end_date ?? "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(endRaw)) return;
+    const end = endRaw > start ? endRaw : addDays(start, 1);
+    const id = r.room_id ?? `baris-${i}`;
+    lines.set(`${id}|${start}|${end}`, { id, capacity: Math.max(0, Number(r.capacity) || 0), start, end });
+  });
+  const list = [...lines.values()];
+  const roomCount = new Set(list.map((x) => x.id)).size;
+  if (!list.length) return { rooms: 0, beds: 0, diff: Math.max(0, Number(pax) || 0) };
+  const first = list.map((x) => x.start).sort()[0] ?? "";
+  const last = list.map((x) => x.end).sort().at(-1) ?? "";
+  let beds = Infinity;
+  for (let day = first; day < last; day = addDays(day, 1)) {
+    const night = new Map<string, number>();
+    for (const x of list) if (x.start <= day && day < x.end) night.set(x.id, x.capacity);
+    beds = Math.min(beds, [...night.values()].reduce((s, v) => s + v, 0));
+  }
+  const total = Number.isFinite(beds) ? beds : 0;
+  return { rooms: roomCount, beds: total, diff: (Number(pax) || 0) - total };
+}
 export function grandTotal(subtotal: number, discount: number): number {
   return Math.max(0, subtotal - Math.max(0, discount));
 }

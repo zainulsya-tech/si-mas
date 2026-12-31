@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grandTotal, occupiesOn, overlaps, unitsFor } from "@/lib/sim";
+import { bedCapacity, grandTotal, occupiesOn, overlaps, unitsFor } from "@/lib/sim";
 
 describe("Aturan reservasi", () => {
   it("menghitung kamar per malam dan fasilitas per hari termasuk kedua tanggal", () => {
@@ -18,5 +18,29 @@ describe("Aturan reservasi", () => {
   it("tidak membuat total negatif setelah potongan", () => {
     expect(grandTotal(500000, 100000)).toBe(400000);
     expect(grandTotal(500000, 600000)).toBe(0);
+  });
+  it("menghitung kapasitas tempat tidur kamar terpilih per malam", () => {
+    const rooms = [
+      { room_id: "a", capacity: 2, start_date: "2026-12-23", end_date: "2026-12-25" },
+      { room_id: "b", capacity: 2, start_date: "2026-12-23", end_date: "2026-12-25" },
+    ];
+    expect(bedCapacity(4, rooms)).toEqual({ rooms: 2, beds: 4, diff: 0 });
+    expect(bedCapacity(6, rooms).diff).toBe(2);
+    expect(bedCapacity(3, rooms).diff).toBe(-1);
+  });
+  it("tidak menghitung kamar yang sama dua kali pada malam yang sama", () => {
+    const rooms = [
+      { room_id: "a", capacity: 3, start_date: "2026-12-23", end_date: "2026-12-25" },
+      { room_id: "a", capacity: 3, start_date: "2026-12-23", end_date: "2026-12-25" },
+    ];
+    expect(bedCapacity(3, rooms)).toEqual({ rooms: 1, beds: 3, diff: 0 });
+  });
+  it("memakai malam dengan tempat tidur paling sedikit", () => {
+    const rooms = [
+      { room_id: "a", capacity: 3, start_date: "2026-12-23", end_date: "2026-12-25" },
+      { room_id: "b", capacity: 2, start_date: "2026-12-25", end_date: "2026-12-27" },
+    ];
+    // Malam 23 dan 24 hanya kamar a (3), malam 25 dan 26 hanya kamar b (2).
+    expect(bedCapacity(5, rooms)).toEqual({ rooms: 2, beds: 2, diff: 3 });
   });
 });
