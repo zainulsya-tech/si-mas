@@ -131,8 +131,8 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
   const q = useQuery({
     queryKey: ["reports", active, applied.from, applied.to],
     queryFn: async () => {
-      if (active === "Pembersihan Harian") return { reservations: [], items: [], payments: [], rooms: [], facilities: [] as Row[], cleaning: await fetchAll(() => db("daily_cleaning_tasks").select("*").gte("task_date", applied.from).lte("task_date", applied.to).order("task_date").order("id")), maintenance: [] as Row[], clearances: [] as Row[], history: [] as Row[] };
-      if (active === "Riwayat Status Unit") return { reservations: [], items: [], payments: [], rooms: [] as Row[], facilities: [] as Row[], cleaning: [] as Row[], maintenance: [] as Row[], clearances: [] as Row[], history: await fetchAll(() => db("audit_logs").select("*").in("entity", ["Kamar", "Aula & Fasilitas", "PEMBERSIHAN HARIAN", "Pemeliharaan"]).gte("created_at", applied.from).lte("created_at", `${applied.to}T23:59:59`).order("created_at", { ascending: false })) };
+      if (active === "Pembersihan Harian") return { reservations: [], items: [], payments: [], rooms: [], facilities: [] as Row[], cleaning: await fetchAll(() => db("daily_cleaning_tasks").select("*").gte("task_date", applied.from).lte("task_date", applied.to).order("task_date").order("id")), maintenance: [] as Row[], clearances: [] as Row[], history: [] as Row[], audit: [] as Row[] };
+      if (active === "Riwayat Status Unit") return { reservations: [], items: [], payments: [], rooms: [] as Row[], facilities: [] as Row[], cleaning: [] as Row[], maintenance: [] as Row[], clearances: [] as Row[], audit: [] as Row[], history: await fetchAll(() => db("audit_logs").select("*").in("entity", ["Kamar", "Aula & Fasilitas", "PEMBERSIHAN HARIAN", "Pemeliharaan"]).gte("created_at", applied.from).lte("created_at", `${applied.to}T23:59:59`).order("created_at", { ascending: false })) };
       const allPays = ["Laporan Detail Reservasi", "Kendali Akomodasi"].includes(active);
       const [reservations, items, payments, rooms, facilities] = await Promise.all([
         fetchAll(() => db("reservations").select("*, reservation_items(*)").gte("reserved_at", applied.from).lte("reserved_at", applied.to).order("reserved_at")),
@@ -148,9 +148,10 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
             fetchAll(() => db("maintenance_tickets").select("*").order("created_at")),
             fetchAll(() => db("clearances").select("*").order("created_at")),
             fetchAll(() => db("daily_cleaning_tasks").select("*").gte("task_date", applied.from).lte("task_date", applied.to).order("task_date")),
+            fetchAll(() => db("audit_logs").select("*").in("action", ["CHECKIN", "CHECKOUT", "PINDAH", "EXTEND"]).gte("created_at", `${addDays(applied.from, -1)}T17:00:00Z`).lte("created_at", `${applied.to}T17:00:00Z`).order("created_at")),
           ])
-        : [[] as Row[], [] as Row[], [] as Row[]];
-      return { reservations, items, payments, rooms, facilities, cleaning: extra[2] as Row[], maintenance: extra[0] as Row[], clearances: extra[1] as Row[], history: [] as Row[] };
+        : [[] as Row[], [] as Row[], [] as Row[], [] as Row[]];
+      return { reservations, items, payments, rooms, facilities, cleaning: extra[2] as Row[], maintenance: extra[0] as Row[], clearances: extra[1] as Row[], history: [] as Row[], audit: extra[3] as Row[] };
     },
   });
   const buildings = useMemo(
@@ -403,28 +404,49 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
       o.name, o.total, o.terisi, o.total - o.terisi, o.siap, o.kotor, o.perbaikan, `${Math.round((o.terisi / Math.max(1, o.total)) * 100)}%`,
     ]);
 
-    const movement = new Map<string, { res: Row; jenis: string[]; units: string[] }>();
-    const addMove = (x: Row, jenis: string) => {
-      const id = String(x.reservation_id ?? x.reservations?.code ?? "");
-      const cur = movement.get(id) ?? { res: x.reservations ?? {}, jenis: [], units: [] };
-      if (!cur.jenis.includes(jenis)) cur.jenis.push(jenis);
+    // Waktu dan petugas check-in/out/pindah/extend diambil dari jejak audit (jam server).
+    const dayAudit: Row[] = (((q.data ?? {}) as { audit?: Row[] }).audit ?? []).filter((a: Row) => isoDateWIB(a.created_at) === D);
+    const codeOf = (a: Row) => String(a.detail ?? "").split(" ")[0]?.split("·")[0]?.trim() ?? "";
+    const resByCode = new Map<string, { res: Row; units: string[] }>();
+    for (const x of itemsAll) {
+      if (x.tab !== "KAMAR") continue;
+      const code = String(x.reservations?.code ?? "");
+      if (!code) continue;
+      const cur = resByCode.get(code) ?? { res: x.reservations ?? {}, units: [] };
       if (x.unit_code && !cur.units.includes(String(x.unit_code))) cur.units.push(String(x.unit_code));
-      movement.set(id, cur);
+      resByCode.set(code, cur);
+    }
+    const ACTION_LABEL: Record<string, string> = { CHECKIN: "Check-in", CHECKOUT: "Check-out", PINDAH: "Pindah Kamar", EXTEND: "Extend" };
+    const movementRows: (string | number)[][] = [];
+    const seen = new Set<string>();
+    const inBuilding = (code: string) => building === "ALL" || itemsAll.some((x: Row) => String(x.reservations?.code ?? "") === code && x.building_code === building);
+    for (const a of dayAudit) {
+      const kind = ACTION_LABEL[String(a.action ?? "")];
+      if (!kind) continue;
+      const code = codeOf(a);
+      if (!inBuilding(code)) continue;
+      const info = resByCode.get(code);
+      seen.add(`${code}:${a.action}`);
+      movementRows.push([fmtDateTimeWIB(a.created_at), kind, code || "-", info?.res.guest_name ?? "-", info?.units.map((u) => `Kamar ${u}`).join(", ") || "-", info?.res.notes || "-", String(a.actor_name || "-")]);
+    }
+    // Reservasi lama yang belum punya catatan audit tetap tampil tanpa waktu dan petugas.
+    const addFallback = (x: Row, type: "CHECKIN" | "CHECKOUT") => {
+      const code = String(x.reservations?.code ?? "");
+      if (!code || seen.has(`${code}:${type}`) || !inBuilding(code)) return;
+      seen.add(`${code}:${type}`);
+      const info = resByCode.get(code);
+      movementRows.push(["-", ACTION_LABEL[type], code, info?.res.guest_name ?? "-", info?.units.map((u) => `Kamar ${u}`).join(", ") || "-", info?.res.notes || "-", "-"]);
     };
     for (const x of itemsAll) {
       const st = String(x.reservations?.status ?? "");
       if (st === "BATAL" || x.tab !== "KAMAR") continue;
-      if (building !== "ALL" && x.building_code !== building) continue;
-      // Check-in hanya dihitung bila reservasi sudah berstatus menginap atau selesai (bukan masih BOOKING).
-      if (x.start_date === D && (st === "CHECKIN" || st === "CHECKOUT")) addMove(x, "Check-in");
-      if (x.end_date === D && st === "CHECKOUT") addMove(x, "Check-out");
+      if (x.start_date === D && (st === "CHECKIN" || st === "CHECKOUT")) addFallback(x, "CHECKIN");
+      if (x.end_date === D && st === "CHECKOUT") addFallback(x, "CHECKOUT");
     }
-    // SIM belum menyimpan jam dan petugas check-in/out, jadi kolom Waktu dan Petugas dikosongkan.
-    const movementRows: (string | number)[][] = [...movement.values()].map((m) => {
-      return ["-", m.jenis.join(" / "), m.res.code ?? "-", m.res.guest_name ?? "-", m.units.map((u) => `Kamar ${u}`).join(", ") || "-", m.res.notes || "-", "-"];
-    });
-    const checkinCount = [...movement.values()].filter((m) => m.jenis.includes("Check-in")).length;
-    const checkoutCount = [...movement.values()].filter((m) => m.jenis.includes("Check-out")).length;
+    movementRows.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
+    const checkinCount = movementRows.filter((r) => String(r[1]) === "Check-in").length;
+    const checkoutCount = movementRows.filter((r) => String(r[1]) === "Check-out").length;
+    const moveCount = new Set(dayAudit.filter((a: Row) => a.action === "PINDAH" || a.action === "EXTEND").map(codeOf)).size;
 
     const dayPays: Row[] = (q.data?.payments ?? []).filter((p: Row) => p.paid_at === D);
     const payRows: (string | number)[][] = dayPays.map((p: Row) => {
@@ -472,7 +494,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         { label: "Kamar kosong siap", value: num(readyFree) },
         { label: "Check-in", value: num(checkinCount) },
         { label: "Check-out", value: num(checkoutCount) },
-        { label: "Pindah / Extend", value: "-" },
+        { label: "Pindah / Extend", value: num(moveCount) },
         { label: "Penerimaan kas", value: rupiah(payTotal) },
         { label: "Menunggu bersih", value: num(countRoom("DIRTY")) },
         { label: "Menunggu QC", value: num(countRoom("WAITING_QC")) },

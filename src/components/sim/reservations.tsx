@@ -129,7 +129,13 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
       }
       setSaving(false);
       if (!res.ok) return toast.error(res.error ?? "Reservasi gagal diperbarui.");
-      await audit("UBAH", "Reservasi", `${editQ.data?.code ?? ""} · ${guest.guest_name} · ${rupiah(total)}`);
+      const code = String(editQ.data?.code ?? "");
+      const before = (editQ.data?.reservation_items ?? []) as Row[];
+      const unitsOf = (list: { tab: string; unit_code?: string | null }[]) => list.map((x) => `${x.tab}:${x.unit_code ?? ""}`).sort().join(",");
+      const endOf = (list: { end_date?: string | null }[]) => list.map((x) => String(x.end_date ?? "")).sort().at(-1) ?? "";
+      await audit("UBAH", "Reservasi", `${code} · ${guest.guest_name} · ${rupiah(total)}`);
+      if (unitsOf(before) !== unitsOf(items)) await audit("PINDAH", "Reservasi", code);
+      if (endOf(items) > endOf(before)) await audit("EXTEND", "Reservasi", code);
       toast.success(`Reservasi ${editQ.data?.code ?? ""} berhasil diperbarui.`);
       void qc.invalidateQueries();
       void navigate({ to: "/reservasi" });

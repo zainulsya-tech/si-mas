@@ -11,7 +11,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { adminCreateUser, adminDeleteUser, adminRevokeUserSessions, adminUpdateUser, adminUserMeta } from "@/lib/admin.functions";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
 import { supabase } from "@/integrations/supabase/client";
-import { ALL_PERMS, LOCKED_PERMS, PERM_GROUPS, USER_TYPES, defaultPermsOf, fmtDateTime, roleLabel } from "@/lib/sim";
+import { ALL_PERMS, LOCKED_PERMS, PERM_GROUPS, USER_TYPES, addDays, defaultPermsOf, fmtDateTime, isoDateWIB, roleLabel, todayWIB } from "@/lib/sim";
 import { IDENTITY_SETTING_DEFAULTS } from "@/lib/app-identity";
 import { useMe } from "@/hooks/use-me";
 import { useRefLists } from "@/hooks/use-refs";
@@ -73,9 +73,49 @@ export function SessionsPage() {
   return <><PageHeader title="Sesi Aktif" description="Perangkat yang sedang login" /><Panel><DataTable cols={[{ key: "username", header: "Nama Pengguna" }, { key: "device", header: "Perangkat", render: (r) => <span className="block max-w-[240px] truncate sm:max-w-lg" title={r.device}>{r.device}</span> }, { key: "started_at", header: "Mulai", render: (r) => fmtDateTime(r.started_at) }, { key: "last_seen", header: "Terakhir Aktif", render: (r) => fmtDateTime(r.last_seen) }, { key: "aksi", header: "Aksi", render: (r) => <Button size="sm" variant="outline" disabled={!me?.can("sessions.manage")} onClick={() => setRevoking(r)}><MonitorOff /> Keluarkan semua perangkat</Button> }]} rows={q.data ?? []} loading={q.isLoading} error={q.isError} onReload={() => void q.refetch()} /></Panel><AlertDialog open={!!revoking} onOpenChange={(o) => !o && setRevoking(null)}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Keluarkan {revoking?.username} dari semua perangkat?</AlertDialogTitle><AlertDialogDescription>Semua sesi aktif pengguna ini akan diakhiri dan pengguna harus masuk kembali.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Batal</AlertDialogCancel><AlertDialogAction onClick={() => { if (revoking) { mutation.mutate({ data: { userId: revoking.user_id } }); setRevoking(null); } }}>Keluarkan</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></>;
 }
 
+const AUDIT_LABEL: Record<string, string> = {
+  LOGIN: "Masuk", LOGOUT: "Keluar", TAMBAH: "Tambah", UBAH: "Ubah", HAPUS: "Hapus", BAYAR: "Pembayaran", VOID: "Void kwitansi",
+  CHECKIN: "Check-in", CHECKOUT: "Check-out", PINDAH: "Pindah kamar", EXTEND: "Extend", "MINTA CEK": "Minta cek unit",
+  CLEARANCE: "Periksa check-out", QC: "QC", BERSIH: "Bersih", "PEMBERSIHAN HARIAN": "Pembersihan harian",
+};
 export function AuditPage() {
-  const [search, setSearch] = useState(""); const q = useQuery({ queryKey: ["audit"], queryFn: () => fetchAll(() => db("audit_logs").select("*").order("created_at", { ascending: false })) }); const rows = (q.data ?? []).filter((r) => !search || `${r.actor_name} ${r.action} ${r.entity} ${r.detail}`.toLowerCase().includes(search.toLowerCase()));
-  return <><PageHeader title="Jejak Audit" description="Jejak semua perubahan data" /><Panel><Input aria-label="Cari audit" className="mb-3 max-w-md" placeholder="Cari petugas, tindakan, atau data…" value={search} onChange={(e) => setSearch(e.target.value)} /><DataTable cols={[{ key: "created_at", header: "Waktu", render: (r) => fmtDateTime(r.created_at) }, { key: "actor_name", header: "Petugas" }, { key: "action", header: "Tindakan", render: (r) => <StatusBadge value={r.action === "HAPUS" ? "BATAL" : r.action === "TAMBAH" ? "READY" : "BOOKING"} labels={{ BATAL: r.action, READY: r.action, BOOKING: r.action }} /> }, { key: "entity", header: "Modul" }, { key: "detail", header: "Rincian" }]} rows={rows} loading={q.isLoading} error={q.isError} onReload={() => void q.refetch()} /></Panel></>;
+  const today = todayWIB();
+  const [search, setSearch] = useState("");
+  const [from, setFrom] = useState(addDays(today, -29));
+  const [to, setTo] = useState(today);
+  const [action, setAction] = useState("ALL");
+  const [entity, setEntity] = useState("ALL");
+  const q = useQuery({ queryKey: ["audit"], queryFn: () => fetchAll(() => db("audit_logs").select("*").order("created_at", { ascending: false })) });
+  const all = q.data ?? [];
+  const actions = [...new Set(all.map((r: Row) => String(r.action ?? "")))].filter(Boolean).sort();
+  const entities = [...new Set(all.map((r: Row) => String(r.entity ?? "")))].filter(Boolean).sort();
+  const rows = all.filter((r: Row) => {
+    const d = isoDateWIB(r.created_at);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    if (action !== "ALL" && r.action !== action) return false;
+    if (entity !== "ALL" && r.entity !== entity) return false;
+    return !search || `${r.actor_name} ${r.action} ${r.entity} ${r.detail}`.toLowerCase().includes(search.toLowerCase());
+  });
+  const quick = (days: number) => { setFrom(addDays(today, -(days - 1))); setTo(today); };
+  const reset = () => { setSearch(""); setFrom(addDays(today, -29)); setTo(today); setAction("ALL"); setEntity("ALL"); };
+  return <><PageHeader title="Jejak Audit" description="Riwayat perubahan data, void kwitansi, dan hapus data"><Button variant="outline" onClick={() => { reset(); void q.refetch(); }}>Reset filter</Button></PageHeader><Panel>
+    <div className="mb-3 flex flex-wrap items-end gap-2">
+      <Field label="Cari" className="min-w-[220px] flex-1"><Input aria-label="Cari audit" placeholder="Cari petugas, tindakan, atau data…" value={search} onChange={(e) => setSearch(e.target.value)} /></Field>
+      <Field label="Dari tanggal"><Input aria-label="Dari tanggal audit" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+      <Field label="Sampai tanggal"><Input aria-label="Sampai tanggal audit" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></Field>
+      <Field label="Tindakan"><SelectBox label="Tindakan" className="w-44" value={action} onChange={setAction} options={[{ value: "ALL", label: "Semua tindakan" }, ...actions.map((a) => ({ value: a, label: AUDIT_LABEL[a] ?? a }))]} /></Field>
+      <Field label="Modul"><SelectBox label="Modul" className="w-44" value={entity} onChange={setEntity} options={[{ value: "ALL", label: "Semua modul" }, ...entities.map((m) => ({ value: m, label: m }))]} /></Field>
+    </div>
+    <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs">
+      <span className="mr-1 text-muted-foreground">Cepat:</span>
+      <Button size="sm" variant="outline" onClick={() => quick(1)}>Hari ini</Button>
+      <Button size="sm" variant="outline" onClick={() => quick(7)}>7 hari</Button>
+      <Button size="sm" variant="outline" onClick={() => quick(30)}>30 hari</Button>
+      <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Muat ulang</Button>
+      <span className="ml-auto tabular text-muted-foreground">{rows.length.toLocaleString("id-ID")} catatan</span>
+    </div>
+    <DataTable cols={[{ key: "created_at", header: "Waktu", render: (r) => fmtDateTime(r.created_at) }, { key: "actor_name", header: "Petugas" }, { key: "action", header: "Tindakan", render: (r) => <StatusBadge value={r.action === "HAPUS" ? "BATAL" : r.action === "TAMBAH" ? "READY" : "BOOKING"} labels={{ BATAL: AUDIT_LABEL[r.action] ?? r.action, READY: AUDIT_LABEL[r.action] ?? r.action, BOOKING: AUDIT_LABEL[r.action] ?? r.action }} /> }, { key: "entity", header: "Modul" }, { key: "detail", header: "Rincian" }]} rows={rows} loading={q.isLoading} error={q.isError} onReload={() => void q.refetch()} empty="Tidak ada catatan audit pada filter ini." /></Panel></>;
 }
 
 const settingGroups: { title: string; fields: [string, string][] }[] = [{ title: "Identitas Aplikasi", fields: [["app.name", "Nama Aplikasi (singkat)"], ["app.title", "Judul Tab Browser"], ["app.subtitle", "Subjudul Aplikasi"], ["app.ministry", "Nama Kementerian"], ["app.footer", "Teks Footer"]] }, { title: "Identitas Instansi", fields: [["org.name", "Nama Instansi"], ["org.ministry", "Kementerian"], ["org.address", "Alamat"], ["org.helpdesk", "Pusat Bantuan"], ["org.hours", "Jam Layanan"]] }, { title: "Rekening", fields: [["bank.name", "Nama Bank"], ["bank.account", "Nomor Rekening"], ["bank.holder", "Atas Nama"]] }, { title: "Kebijakan", fields: [["policy.checkin", "Jam Check-in"], ["policy.checkout", "Jam Check-out"], ["policy.session_hours", "Batas Sesi (jam)"]] }];
