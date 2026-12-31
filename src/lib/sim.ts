@@ -453,6 +453,15 @@ export function occupiesOn(tab: string, day: string, bStart: string, bEnd: strin
     ? bStart <= day && (day < bEnd || bStart === bEnd)
     : bStart <= day && day <= bEnd;
 }
+/** Kode tarif kamar (kategori UMUM) yang cocok dengan tipe kamar dan tipe tempat tidur master. */
+export function roomRateCode(
+  room: { room_type?: unknown; bed_type?: unknown } | undefined,
+  rates: { code?: unknown; room_type?: unknown; bed_type?: unknown; category?: unknown }[],
+): string {
+  if (!room) return "";
+  const hit = rates.find((r) => r.category === "UMUM" && r.room_type === room.room_type && r.bed_type === room.bed_type);
+  return hit ? String(hit.code ?? "") : "";
+}
 /** Satu baris kamar untuk menghitung kapasitas tempat tidur. */
 export type BedLine = { room_id?: string | null | undefined; capacity: number; start_date: string; end_date: string };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bedCapacity, grandTotal, occupiesOn, overlaps, unitsFor } from "@/lib/sim";
+import { bedCapacity, grandTotal, occupiesOn, overlaps, roomRateCode, unitsFor } from "@/lib/sim";
 
 describe("Aturan reservasi", () => {
   it("menghitung kamar per malam dan fasilitas per hari termasuk kedua tanggal", () => {
@@ -42,5 +42,16 @@ describe("Aturan reservasi", () => {
     ];
     // Malam 23 dan 24 hanya kamar a (3), malam 25 dan 26 hanya kamar b (2).
     expect(bedCapacity(5, rooms)).toEqual({ rooms: 2, beds: 2, diff: 3 });
+  });
+  it("memakai kode tarif dari tipe kamar dan tipe tempat tidur master", () => {
+    const rates = [
+      { code: "TK-05", room_type: "Standar", bed_type: "4 Single Bed", category: "UMUM" },
+      { code: "TK-06", room_type: "Standar", bed_type: "3 Single Bed", category: "UMUM" },
+      { code: "TK-01", room_type: "Standar", bed_type: "3 Single Bed", category: "JEMAAH" },
+    ];
+    expect(roomRateCode({ room_type: "Standar", bed_type: "4 Single Bed" }, rates)).toBe("TK-05");
+    expect(roomRateCode({ room_type: "Standar", bed_type: "3 Single Bed" }, rates)).toBe("TK-06");
+    expect(roomRateCode({ room_type: "Superior", bed_type: "Double Bed" }, rates)).toBe("");
+    expect(roomRateCode(undefined, rates)).toBe("");
   });
 });

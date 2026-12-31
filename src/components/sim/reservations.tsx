@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
-import { CATEGORY, FACILITY_STATUS, PAY_METHOD, RES_STATUS, RES_TABS, ROOM_STATUS, addDays, bedCapacity, diffDays, fmtDate, fmtDateLong, fmtDateTimeWIB, grandTotal, invoiceNo, num, occupiesOn, officialDocNo, opts, overlaps, rupiah, terbilang, todayWIB, unitBlocked, unitReady, unitsFor, type BedLine, type ResTab } from "@/lib/sim";
+import { CATEGORY, FACILITY_STATUS, PAY_METHOD, RES_STATUS, RES_TABS, ROOM_STATUS, addDays, bedCapacity, diffDays, fmtDate, fmtDateLong, fmtDateTimeWIB, grandTotal, invoiceNo, num, occupiesOn, officialDocNo, opts, overlaps, roomRateCode, rupiah, terbilang, todayWIB, unitBlocked, unitReady, unitsFor, type BedLine, type ResTab } from "@/lib/sim";
 import { usePeriodPrices, useRefLists } from "@/hooks/use-refs";
 import { facilityRateOf, isMeetingKind, manasikLabel, MANASIK_CATEGORIES, type ManasikCategory } from "@/lib/facility-rates";
 import { reservationUpdate } from "@/lib/extras.functions";
@@ -94,6 +94,7 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
     setLoaded(true);
   }, [editQ.data, loaded]);
   const roomsQ = useQuery({ queryKey: ["rooms", "options"], queryFn: () => fetchAll(() => db("rooms").select("*, buildings(code,name)").order("code")) });
+  const roomRatesQ = useQuery({ queryKey: ["room_rates", "umum"], queryFn: () => fetchAll(() => db("room_rates").select("code,room_type,bed_type,category").eq("category", "UMUM").order("code")) });
   const facilitiesQ = useQuery({ queryKey: ["facilities", "options"], queryFn: () => fetchAll(() => db("facilities").select("*, buildings(code,name)").eq("active", true).order("code")) });
   const bookedQ = useQuery({ queryKey: ["reservation_items", "active"], queryFn: () => fetchAll(() => db("reservation_items").select("*, reservations!inner(status)").neq("reservations.status", "BATAL")) });
   const subtotal = items.reduce((s, x) => s + x.total, 0);
@@ -117,7 +118,7 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
     setSaving(true);
     const payload = { ...guest, pax_count: Number(guest.pax_count), discount: Number(guest.discount || 0), subtotal, total, created_by: me?.id ?? null };
     if (reservationId) {
-      const lines = items.map(({ key: _key, ...x }) => ({ ...x }));
+      const lines = items.map(({ key: _key, ...x }) => ({ ...masterRoomLine(x) }));
       let res: { ok: boolean; error?: string };
       try {
         res = await updateFn({ data: { id: reservationId, guest: payload, items: lines, ...(base ? { base } : {}) } });
@@ -135,7 +136,7 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
     }
     const { data, error } = await db("reservations").insert(payload).select("id, code").single();
     if (error || !data) { setSaving(false); return toast.error("Reservasi gagal disimpan. Periksa hak akses Anda."); }
-    const lines = items.map(({ key: _key, ...x }) => ({ ...x, reservation_id: data.id }));
+    const lines = items.map(({ key: _key, ...x }) => ({ ...masterRoomLine(x), reservation_id: data.id }));
     const lineRes = await db("reservation_items").insert(lines);
     setSaving(false);
     if (lineRes.error) {
@@ -158,7 +159,7 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
     { key: "start_date", header: "Mulai", render: (r) => fmtDate(r.start_date) },
     { key: "end_date", header: "Selesai", render: (r) => fmtDate(r.end_date) },
     { key: "nights", header: tab === "KAMAR" ? "Malam" : "Hari" },
-    { key: "service", header: "Kode / Nama Layanan", render: (r) => { const room = r.tab === "KAMAR" && r.room_id ? (roomsQ.data ?? []).find((m) => m.id === r.room_id) : undefined; return <><b>{r.service_code}</b><span className="block text-xs text-muted-foreground">{room ? `${room.room_type} · ${room.bed_type}` : r.service_name}</span></>; } },
+    { key: "service", header: "Kode / Nama Layanan", render: (r) => { const room = r.tab === "KAMAR" && r.room_id ? (roomsQ.data ?? []).find((m) => m.id === r.room_id) : undefined; const code = room ? (roomRateCode(room, roomRatesQ.data ?? []) || r.service_code) : r.service_code; return <><b>{code}</b><span className="block text-xs text-muted-foreground">{room ? `${room.room_type} · ${room.bed_type}` : r.service_name}</span></>; } },
     { key: "price", header: "Harga", render: (r) => rupiah(r.price) },
     { key: "total", header: "Total", render: (r) => <b>{rupiah(r.total)}</b> },
     { key: "building_code", header: "Gedung" }, { key: "unit_code", header: "Unit" },
@@ -167,6 +168,14 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
   ];
   const tabItems = items.filter((x) => x.tab === tab);
   const roomCap = (roomId?: string) => Number((roomsQ.data ?? []).find((r) => r.id === roomId)?.capacity ?? 0);
+  // Baris kamar selalu memakai kode tarif dan label dari master kamar, bukan label lama yang tersimpan.
+  const masterRoomLine = <T extends { tab: ResTab; room_id?: string | undefined; service_code: string; service_name: string }>(x: T): T => {
+    if (x.tab !== "KAMAR" || !x.room_id) return x;
+    const room = (roomsQ.data ?? []).find((m) => m.id === x.room_id);
+    if (!room) return x;
+    const code = roomRateCode(room, roomRatesQ.data ?? []);
+    return { ...x, service_code: code || x.service_code, service_name: `${room.room_type} · ${room.bed_type}` };
+  };
   const roomLines = items.filter((x) => x.tab === "KAMAR").map((x) => ({ key: x.key, room_id: x.room_id, capacity: roomCap(x.room_id), start_date: x.start_date, end_date: x.end_date }));
   const otherRoomLines = editing && editing.tab === "KAMAR" ? roomLines.filter((x) => x.key !== editing.key) : roomLines;
   const paxNum = Number(guest.pax_count || 0);
