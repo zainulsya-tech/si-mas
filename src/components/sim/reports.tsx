@@ -70,15 +70,16 @@ const money = (r: Row, k: string) => rupiah(Number(r[k] ?? 0));
 const baseCols: Col[] = [
   { key: "code", header: "No. Reservasi" }, { key: "reserved_at", header: "Tanggal", render: (r) => fmtDate(r.reserved_at) },
   { key: "guest_name", header: "Pelanggan" }, { key: "category", header: "Kategori", render: (r) => CATEGORY[r.category] ?? r.category },
+  { key: "pax_count", header: "Jumlah Orang", render: (r) => `${num(Number(r.pax_count ?? 1))} org` },
   { key: "total", header: "Total", render: (r) => money(r, "total") }, { key: "paid", header: "Dibayar", render: (r) => money(r, "paid") },
   { key: "status", header: "Status", render: (r) => <StatusBadge value={r.status} labels={RES_STATUS} /> },
 ];
 const detailCols: Col[] = [
-  { key: "code", header: "No. Reservasi" }, { key: "guest_name", header: "Pelanggan" }, { key: "building_code", header: "Gedung" }, { key: "unit_code", header: "Unit" }, { key: "service_name", header: "Layanan" },
+  { key: "code", header: "No. Reservasi" }, { key: "guest_name", header: "Pelanggan" }, { key: "pax_count", header: "Jumlah Orang", render: (r) => `${num(Number(r.pax_count ?? 1))} org` }, { key: "building_code", header: "Gedung" }, { key: "unit_code", header: "Unit" }, { key: "service_name", header: "Layanan" },
   { key: "start_date", header: "Mulai", render: (r) => fmtDate(r.start_date) }, { key: "end_date", header: "Selesai", render: (r) => fmtDate(r.end_date) },
   { key: "nights", header: "Malam/Hari" }, { key: "total", header: "Total", render: (r) => money(r, "total") },
 ];
-const detailHeaders = ["No. Reservasi", "Pelanggan", "Gedung", "Unit", "Layanan", "Mulai", "Selesai", "Malam/Hari", "Total"];
+const detailHeaders = ["No. Reservasi", "Pelanggan", "Jumlah Orang", "Gedung", "Unit", "Layanan", "Mulai", "Selesai", "Malam/Hari", "Total"];
 const paymentCols: Col[] = [
   { key: "receipt_no", header: "No. Kwitansi" }, { key: "paid_at", header: "Tanggal", render: (r) => fmtDate(r.paid_at) }, { key: "code", header: "No. Reservasi" },
   { key: "guest_name", header: "Pelanggan" }, { key: "method", header: "Metode", render: (r) => PAY_METHOD[r.method] ?? r.method }, { key: "amount", header: "Jumlah", render: (r) => money(r, "amount") },
@@ -135,7 +136,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
       const allPays = ["Laporan Detail Reservasi", "Kendali Akomodasi"].includes(active);
       const [reservations, items, payments, rooms, facilities] = await Promise.all([
         fetchAll(() => db("reservations").select("*, reservation_items(*)").gte("reserved_at", applied.from).lte("reserved_at", applied.to).order("reserved_at")),
-        fetchAll(() => db("reservation_items").select("*, reservations(code,guest_name,status,category,notes,created_at,total,paid)").lte("start_date", applied.to).gte("end_date", applied.from).order("start_date")),
+        fetchAll(() => db("reservation_items").select("*, reservations(code,guest_name,status,category,notes,created_at,total,paid,pax_count)").lte("start_date", applied.to).gte("end_date", applied.from).order("start_date")),
         fetchAll(() => allPays
           ? db("payments").select("*, reservations(code,guest_name,status,total,paid)").order("paid_at")
           : db("payments").select("*, reservations(code,guest_name,status,total,paid)").gte("paid_at", applied.from).lte("paid_at", applied.to).order("paid_at")),
@@ -177,7 +178,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
       return { rows, cols: [{ key: "task_date", header: "Tanggal", render: (r: Row) => fmtDate(r.task_date) }, { key: "building_code", header: "Gedung" }, { key: "unit_code", header: "Unit / Area" }, { key: "task_type", header: "Jenis", render: (r: Row) => DAILY_TYPES[r.task_type] }, { key: "status", header: "Status", render: (r: Row) => DAILY_STATUS[r.status] }, { key: "completed_at", header: "Selesai pada" }, { key: "skip_reason", header: "Alasan", render: (r: Row) => DAILY_REASONS[r.skip_reason] ?? "-" }, { key: "notes", header: "Catatan" }] as Col[], headers: ["Tanggal", "Gedung", "Unit / Area", "Jenis", "Status", "Selesai pada", "Alasan", "Catatan"], values: (r: Row) => [r.task_date, r.building_code ?? "", r.unit_code, DAILY_TYPES[r.task_type] ?? r.task_type, DAILY_STATUS[r.status] ?? r.status, r.completed_at ?? "", DAILY_REASONS[r.skip_reason] ?? "", r.notes ?? ""] };
     }
     const reservations = q.data?.reservations ?? [];
-    const items = (q.data?.items ?? []).map((x) => ({ ...x, code: x.reservations?.code, guest_name: x.reservations?.guest_name, res_status: x.reservations?.status })).filter(byBuilding).filter((x) => status === "ALL" || x.res_status === status);
+    const items = (q.data?.items ?? []).map((x) => ({ ...x, code: x.reservations?.code, guest_name: x.reservations?.guest_name, pax_count: x.reservations?.pax_count, res_status: x.reservations?.status })).filter(byBuilding).filter((x) => status === "ALL" || x.res_status === status);
     const payments = (q.data?.payments ?? []).map((x) => ({ ...x, code: x.reservations?.code, guest_name: x.reservations?.guest_name }));
     const paysByRes = new Map<string, Row[]>();
     for (const p of (q.data?.payments ?? []) as Row[]) {
@@ -209,7 +210,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         { key: "sisa", header: "Sisa Pembayaran", render: (r: Row) => rupiah(r.sisa) },
       ];
       const headers = [...detailHeaders, "Tanggal DP", "Total DP", "Tanggal Pelunasan", "Pelunasan", "Sisa Pembayaran"];
-      return { rows, cols, headers, values: (r: Row) => [r.code, r.guest_name, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total, r.dpDate || "-", r.dp, r.pelunasanDate || "-", r.pelunasan, r.sisa] };
+      return { rows, cols, headers, values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total, r.dpDate || "-", r.dp, r.pelunasanDate || "-", r.pelunasan, r.sisa] };
     }
     if (active === "Kendali Akomodasi") {
       const bCodes = [...new Set(((q.data?.items ?? []) as Row[]).map((x) => String(x.building_code ?? "")).filter(Boolean))].sort();
@@ -227,7 +228,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         const res = (resById.get(rid) ?? list[0]?.reservations ?? {}) as Row;
         if (status !== "ALL" && res.status !== status) continue;
         const info = payInfo(rid, Number(res.total ?? 0));
-        const row: Row = { id: rid, code: res.code ?? list[0]?.code ?? "-", guest_name: res.guest_name ?? list[0]?.guest_name ?? "-", total: Number(res.total ?? 0), paid: info.paid };
+        const row: Row = { id: rid, code: res.code ?? list[0]?.code ?? "-", guest_name: res.guest_name ?? list[0]?.guest_name ?? "-", pax_count: Number(res.pax_count ?? list[0]?.pax_count ?? 1), total: Number(res.total ?? 0), paid: info.paid };
         for (const b of bCodes) row[`b_${b}`] = list.filter((x) => x.tab === "KAMAR" && x.building_code === b).length;
         row.aula = list.filter((x) => ["AULA", "SERBAGUNA", "RUANG_RAPAT"].includes(String(x.tab))).length;
         row.manasik = list.filter((x) => x.tab === "MANASIK").length;
@@ -241,10 +242,11 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         row.keterangan = res.notes || (info.sisa <= 0 && info.paid > 0 ? "Lunas" : info.paid > 0 ? "DP" : "Belum bayar");
         rows.push(row);
       }
-      const headers = ["No. Reservasi", "Pelanggan", ...bCodes.map((b) => `Kamar ${bName.get(b) ?? b}`), "Aula / Serbaguna", "Manasik", "Masjid", "Total Penggunaan", "Tanggal DP", "Total DP", "Sisa Pembayaran", "Tanggal Pelunasan", "Pelunasan", "Keterangan"];
+      const headers = ["No. Reservasi", "Pelanggan", "Jumlah Orang", ...bCodes.map((b) => `Kamar ${bName.get(b) ?? b}`), "Aula / Serbaguna", "Manasik", "Masjid", "Total Penggunaan", "Tanggal DP", "Total DP", "Sisa Pembayaran", "Tanggal Pelunasan", "Pelunasan", "Keterangan"];
       const cols: Col[] = [
         { key: "code", header: "No. Reservasi" },
         { key: "guest_name", header: "Pelanggan" },
+        { key: "pax_count", header: "Jumlah Orang", render: (r: Row) => `${num(Number(r.pax_count ?? 1))} org` },
         ...bCodes.map((b) => ({ key: `b_${b}`, header: `Kamar ${bName.get(b) ?? b}` })),
         { key: "aula", header: "Aula/SG" },
         { key: "manasik", header: "Manasik" },
@@ -257,11 +259,11 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         { key: "pelunasan", header: "Pelunasan", render: (r: Row) => rupiah(r.pelunasan) },
         { key: "keterangan", header: "Keterangan" },
       ];
-      return { rows, cols, headers, values: (r: Row) => [r.code, r.guest_name, ...bCodes.map((b) => r[`b_${b}`]), r.aula, r.manasik, r.masjid, r.totalPenggunaan, r.dpDate || "-", r.dp, r.sisa, r.pelunasanDate || "-", r.pelunasan, r.keterangan] };
+      return { rows, cols, headers, values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, ...bCodes.map((b) => r[`b_${b}`]), r.aula, r.manasik, r.masjid, r.totalPenggunaan, r.dpDate || "-", r.dp, r.sisa, r.pelunasanDate || "-", r.pelunasan, r.keterangan] };
     }
     if (active === "Berita Acara Harian") {
       const rows = items.filter((x) => occupiesOn(x.tab, applied.to, x.start_date, x.end_date));
-      return { rows, cols: detailCols, headers: detailHeaders, values: (r: Row) => [r.code, r.guest_name, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total] };
+      return { rows, cols: detailCols, headers: detailHeaders, values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total] };
     }
     if (active === "Laporan Keuangan") return { rows: payments, cols: paymentCols, headers: ["No. Kwitansi", "Tanggal", "No. Reservasi", "Pelanggan", "Metode", "Jumlah"], values: (r: Row) => [r.receipt_no, r.paid_at, r.code, r.guest_name, PAY_METHOD[r.method] ?? r.method, r.amount] };
     if (active === "Buku Besar") return { rows: payments, cols: ledgerCols, headers: ["Tanggal", "Bukti", "Uraian", "Akun", "Debit", "Kredit"], values: (r: Row) => [r.paid_at, r.receipt_no, `Penerimaan ${r.guest_name}`, PAY_METHOD[r.method] ?? r.method, r.amount, 0] };
@@ -282,7 +284,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         rows,
         cols: [...detailCols, { key: "unit_status", header: "Status Unit", render: (r: Row) => r.unit_status }, { key: "status", header: "Status", render: (r) => <StatusBadge value={r.res_status ?? "BOOKING"} labels={RES_STATUS} /> }],
         headers: [...detailHeaders, "Status Unit"],
-        values: (r: Row) => [r.code, r.guest_name, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total, r.unit_status],
+        values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total, r.unit_status],
       };
     }
     if (active === "Ringkasan Zona") {
@@ -293,10 +295,21 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
       return { rows, cols, headers: ["Zona", "Jumlah Kamar", "Kapasitas", "Siap Huni"], values: (r: Row) => [r.zone, r.rooms, r.capacity, r.ready] };
     }
     const rows = reservations.filter((r) => status === "ALL" || r.status === status).map((r) => ({ ...r, due: Number(r.total) - Number(r.paid) }));
-    const cols: Col[] = active === "Laporan Piutang & Potongan"
+    const piutang = active === "Laporan Piutang & Potongan";
+    const cols: Col[] = piutang
       ? [...baseCols.slice(0, -1), { key: "discount", header: "Potongan", render: (r: Row) => money(r, "discount") }, { key: "due", header: "Piutang", render: (r: Row) => money(r, "due") }, baseCols.at(-1)!]
       : baseCols;
-    return { rows, cols, headers: ["No. Reservasi", "Tanggal", "Pelanggan", "Kategori", "Total", "Dibayar", "Potongan/Piutang", "Status"], values: (r: Row) => [r.code, r.reserved_at, r.guest_name, CATEGORY[r.category] ?? r.category, r.total, r.paid, active === "Laporan Piutang & Potongan" ? r.due : r.discount, RES_STATUS[r.status] ?? r.status] };
+    const headers = piutang
+      ? ["No. Reservasi", "Tanggal", "Pelanggan", "Kategori", "Jumlah Orang", "Total", "Dibayar", "Potongan", "Piutang", "Status"]
+      : ["No. Reservasi", "Tanggal", "Pelanggan", "Kategori", "Jumlah Orang", "Total", "Dibayar", "Status"];
+    return {
+      rows,
+      cols,
+      headers,
+      values: (r: Row) => piutang
+        ? [r.code, r.reserved_at, r.guest_name, CATEGORY[r.category] ?? r.category, r.pax_count ?? 1, r.total, r.paid, r.discount, r.due, RES_STATUS[r.status] ?? r.status]
+        : [r.code, r.reserved_at, r.guest_name, CATEGORY[r.category] ?? r.category, r.pax_count ?? 1, r.total, r.paid, RES_STATUS[r.status] ?? r.status],
+    };
   }, [active, q.data, applied.to, building, status, buildings, lockedBuilding, lockedZone]);
 
   const totalValue = ["Laporan Keuangan", "Buku Besar"].includes(active)
@@ -332,6 +345,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         invoiceNo(r.code, r.reserved_at),
         r.guest_name,
         CATEGORY[r.category] ?? r.category,
+        Number(r.pax_count ?? 1),
         starts.length ? `${starts[0]} s/d ${ends.at(-1)}` : "-",
         RES_STATUS[r.status] ?? r.status,
         rupiah(total),
@@ -355,9 +369,9 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         { label: "Sisa", value: rupiah(tDue) },
       ],
       sections: [{
-        headers: ["No. Transaksi", "No. Invoice", "Pemesan", "Kategori", "Periode", "Status", "Tagihan", "Dibayar", "Sisa Bayar", "Keterangan"],
+        headers: ["No. Transaksi", "No. Invoice", "Pemesan", "Kategori", "Jumlah Orang", "Periode", "Status", "Tagihan", "Dibayar", "Sisa Bayar", "Keterangan"],
         rows: data,
-        total: ["TOTAL", "-", "-", "-", "-", "-", rupiah(tTotal), rupiah(tPaid), rupiah(tDue), "-"],
+        total: ["TOTAL", "-", "-", "-", "-", "-", "-", rupiah(tTotal), rupiah(tPaid), rupiah(tDue), "-"],
       }],
       signatures: sign2(),
     };
