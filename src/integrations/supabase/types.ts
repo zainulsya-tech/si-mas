@@ -661,6 +661,7 @@ export type Database = {
           status: string
           subtotal: number
           total: number
+          verify_code: string
         }
         ComputedFields: never
         Insert: {
@@ -686,6 +687,7 @@ export type Database = {
           status?: string
           subtotal?: number
           total?: number
+          verify_code?: string
         }
         Update: {
           address?: string | null
@@ -710,6 +712,7 @@ export type Database = {
           status?: string
           subtotal?: number
           total?: number
+          verify_code?: string
         }
         Relationships: []
       }
@@ -973,8 +976,32 @@ export type Database = {
         Returns: number
       }
       set_active_role: { Args: { _role: string }; Returns: boolean }
+      staff_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          building_code: string
+          created_at: string
+          full_name: string
+          id: string
+          nip: string
+          username: string
+          zone_code: string
+        }[]
+      }
       verify_document: {
         Args: { _code: string }
+        Returns: {
+          amount: number
+          doc_code: string
+          doc_date: string
+          doc_kind: string
+          doc_status: string
+          guest_name: string
+        }[]
+      }
+      verify_document_with_code: {
+        Args: { _code: string; _number: string }
         Returns: {
           amount: number
           doc_code: string

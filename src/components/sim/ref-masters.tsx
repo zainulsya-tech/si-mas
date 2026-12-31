@@ -20,7 +20,7 @@ export function RolesPanel() {
   const qc = useQueryClient();
   const getFn = useServerFn(refGet);
   const saveFn = useServerFn(refSave);
-  const canEdit = (me?.can("rbac.manage") || me?.can("master.edit")) ?? false;
+  const canEdit = me?.can("rbac.manage") ?? false;
   const q = useQuery({ queryKey: ["ref-lists"], queryFn: () => getFn(), staleTime: 0 });
   const [rows, setRows] = useState<RefItem[]>([]);
   const [dirty, setDirty] = useState(false);

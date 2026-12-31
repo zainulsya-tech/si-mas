@@ -78,6 +78,34 @@
       "when": 1798618552790,
       "tag": "0010_price_lines_for_server_writes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798699682043,
+      "tag": "0011_require_verification_code_for_public_document_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798699951373,
+      "tag": "0012_harden_timestamps_discount_photos_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798699990395,
+      "tag": "0013_lock_role_list_setting_to_rbac_managers",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798700231706,
+      "tag": "0014_manasik_bill_follows_participant_count",
+      "breakpoints": true
     }
   ]
 }

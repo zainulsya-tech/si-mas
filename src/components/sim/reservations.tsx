@@ -212,7 +212,7 @@ export function ReservationForm({ reservationId }: { reservationId?: string } = 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label="No. Telepon" required><Input aria-label="No. Telepon" placeholder="08xxxxxxxxxx" value={guest.phone} onChange={(e) => set("phone", e.target.value)} /></Field><Field label="No. Telepon 2"><Input aria-label="No. Telepon 2" value={guest.phone2} onChange={(e) => set("phone2", e.target.value)} /></Field></div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2"><Field label={guest.kind === "ROMBONGAN" ? "No. Surat / Kode Kloter" : "No. Surat"}><Input aria-label="No. Surat" placeholder={guest.kind === "ROMBONGAN" ? "Contoh: KLOTER-12 / SURAT-001" : ""} value={guest.letter_no} onChange={(e) => set("letter_no", e.target.value)} /></Field><Field label="Jumlah Peserta" required><Input aria-label="Jumlah Peserta" type="number" min={1} value={guest.pax_count} onChange={(e) => set("pax_count", e.target.value)} /></Field></div>
         <Field label="Keterangan"><Textarea aria-label="Keterangan" placeholder="Permintaan khusus, jam tiba, dll." value={guest.notes} onChange={(e) => set("notes", e.target.value)} /></Field>
-        <div className="grid grid-cols-1 items-end gap-3 border-t pt-3 sm:grid-cols-2"><div><p className="text-xs text-muted-foreground">Total</p><p className="text-xl font-bold">{rupiah(total)}</p></div><Field label="Potongan"><Input aria-label="Potongan" type="number" min={0} value={guest.discount} onChange={(e) => set("discount", e.target.value)} /></Field></div>
+        <div className="grid grid-cols-1 items-end gap-3 border-t pt-3 sm:grid-cols-2"><div><p className="text-xs text-muted-foreground">Total</p><p className="text-xl font-bold">{rupiah(total)}</p></div><Field label="Potongan"><Input aria-label="Potongan" type="number" min={0} value={guest.discount} disabled={!me?.can("checkout.override")} title={me?.can("checkout.override") ? undefined : "Potongan hanya dapat diberikan oleh petugas yang berwenang."} onChange={(e) => set("discount", e.target.value)} /></Field></div>
       </Panel>
       <Panel className="min-w-0">
         <Tabs value={tab} onValueChange={(v) => setTab(v as ResTab)}><TabsList className="mb-4 h-auto flex-wrap">{RES_TABS.map((t) => <TabsTrigger key={t.key} value={t.key}>{t.label}</TabsTrigger>)}</TabsList></Tabs>
@@ -578,7 +578,7 @@ export function ReservationList() {
         `Terbilang: ${terbilang(total)}`,
         `Pembayaran melalui rekening penampung resmi — Bank : ${settings["bank.name"] || "Hubungi Bagian Keuangan"}; No. Rek. : ${settings["bank.account"] || "Hubungi Bagian Keuangan"}; Atas nama : ${settings["bank.holder"] || "RPL BLU UPT Asrama Haji Jakarta"}.`,
         `Cantumkan nomor ${inv} pada berita transfer. Pembayaran sah dibuktikan dengan kwitansi KWT bernomor.`,
-        `Verifikasi keaslian: ${origin}/verifikasi (masukkan nomor ${inv}).`,
+        `Verifikasi keaslian: ${origin}/verifikasi — nomor ${String(r.code ?? "-")}, kode verifikasi ${(String(r.verify_code ?? "").match(/.{1,4}/g) ?? ["-"]).join("-")}.`,
       ].join("\n"),
       signatures: {
         place: "Jakarta",

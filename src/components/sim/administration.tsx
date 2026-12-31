@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { adminCreateUser, adminDeleteUser, adminRevokeUserSessions, adminUpdateUser, adminUserMeta } from "@/lib/admin.functions";
 import { audit, db, fetchAll, type Row } from "@/lib/db";
+import { supabase } from "@/integrations/supabase/client";
 import { ALL_PERMS, LOCKED_PERMS, PERM_GROUPS, USER_TYPES, defaultPermsOf, fmtDateTime, roleLabel } from "@/lib/sim";
 import { IDENTITY_SETTING_DEFAULTS } from "@/lib/app-identity";
 import { useMe } from "@/hooks/use-me";
@@ -24,9 +25,11 @@ export function UsersPage() {
   const metaQ = useQuery({ queryKey: ["admin-user-meta"], queryFn: () => metaFn(), enabled: !!me?.can("users.view") });
   const metaOf = (id: string) => metaQ.data?.[id] ?? { userType: "LOCAL", mustChangePassword: false };
   const [editing, setEditing] = useState<Row | null>(null); const [form, setForm] = useState(blankUser); const [open, setOpen] = useState(false); const [deleting, setDeleting] = useState<Row | null>(null);
-  const q = useQuery({ queryKey: ["admin-users"], queryFn: async () => {
+  const canManageUsers = !!me?.can("users.manage");
+  const q = useQuery({ queryKey: ["admin-users", canManageUsers], enabled: !!me, queryFn: async () => {
     const [profiles, roles] = await Promise.all([
-      fetchAll(() => db("profiles").select("*").order("username")),
+      // Nomor telepon hanya dibaca pengelola pengguna; izin lihat saja memakai daftar tanpa telepon.
+      canManageUsers ? fetchAll(() => db("profiles").select("*").order("username")) : fetchAll(() => supabase.rpc("staff_directory")),
       fetchAll(() => db("user_roles").select("user_id,role")),
     ]);
     return profiles.map((p) => ({ ...p, user_roles: roles.filter((r) => r.user_id === p.id) }));

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { CHECKLIST_KINDS, type ChecklistLists } from "./daily-cleaning";
 import type { FacilityRates } from "./facility-rates";
-import { reservationGuestSchema, reservationLineSchema } from "./reservation-input";
+import { billReductionError, reservationGuestSchema, reservationLineSchema } from "./reservation-input";
 import {
   applyInventoryOp,
   getAppIdentity,
@@ -74,7 +74,8 @@ export const refSave = createServerFn({ method: "POST" })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
-    const perms = data.kind === "roles" ? ["rbac.manage", "master.edit", "settings.manage"] : ["master.edit", "settings.manage"];
+    // The role list is part of access control: only holders of rbac.manage may change it.
+    const perms = data.kind === "roles" ? ["rbac.manage"] : ["master.edit", "settings.manage"];
     if (!(await can(context as unknown as Ctx, perms)))
       return { ok: false, error: data.kind === "roles" ? "Anda tidak berhak mengelola peran." : "Anda tidak berhak mengubah data master." };
     const kind = data.kind as RefKind;
@@ -238,5 +239,17 @@ export const reservationUpdate = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!(await can(context as unknown as Ctx, ["reservation.update"])))
       return { ok: false, error: "Anda tidak berhak mengubah reservasi." };
+    // A larger discount or a smaller manasik group lowers the bill, so it needs the override permission.
+    const sb = context.supabase as unknown as {
+      from: (t: string) => { select: (c: string) => { eq: (c: string, v: string) => { maybeSingle: () => PromiseLike<{ data: { discount: number | null; pax_count: number | null } | null }> } } };
+    };
+    const { data: current } = await sb.from("reservations").select("discount, pax_count").eq("id", data.id).maybeSingle();
+    if (!current) return { ok: false, error: "Reservasi tidak ditemukan." };
+    const reduction = billReductionError(
+      { discount: Number(current.discount ?? 0), pax_count: Number(current.pax_count ?? 1) },
+      { discount: data.guest.discount, pax_count: data.guest.pax_count },
+      data.items.some((x) => x.tab === "MANASIK"),
+    );
+    if (reduction && !(await can(context as unknown as Ctx, ["checkout.override"]))) return { ok: false, error: reduction };
     return replaceReservation(data.id, data.guest, data.items, data.base, context.supabase);
   });

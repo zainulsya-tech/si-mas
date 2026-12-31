@@ -37,14 +37,16 @@ export const Route = createFileRoute("/verifikasi")({
 
 function VerifyPage() {
   const [code, setCode] = useState("");
+  const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Doc[] | null>(null);
 
   const check = async (e: FormEvent) => {
     e.preventDefault();
-    if (!code.trim()) return;
+    if (!code.trim() || !token.trim()) return;
     setBusy(true);
-    const { data } = await supabase.rpc("verify_document", { _code: code.trim() });
+    // Rincian dokumen hanya dikembalikan bila nomor dan kode verifikasi pada dokumen cocok.
+    const { data } = await supabase.rpc("verify_document_with_code", { _number: code.trim(), _code: token.trim() });
     setBusy(false);
     setResult((data ?? []) as Doc[]);
   };
@@ -60,7 +62,7 @@ function VerifyPage() {
           </div>
         </header>
         <div className="space-y-4 p-4 sm:p-5">
-          <form className="flex gap-2" onSubmit={(e) => void check(e)}>
+          <form className="space-y-2" onSubmit={(e) => void check(e)}>
             <Input
               aria-label="Nomor invoice atau kwitansi"
               className="min-w-0 border-ink-line bg-ink-wash text-ink"
@@ -68,14 +70,25 @@ function VerifyPage() {
               value={code}
               onChange={(e) => setCode(e.target.value)}
             />
-            <Button type="submit" disabled={busy}>
+            <Input
+              aria-label="Kode verifikasi"
+              className="min-w-0 border-ink-line bg-ink-wash font-mono text-ink"
+              placeholder="Kode verifikasi, mis. A1B2-C3D4-E5F6"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+            />
+            <p className="text-xs text-ink-muted">Kode verifikasi tercetak pada invoice, di bawah rincian pembayaran.</p>
+            <Button type="submit" className="w-full" disabled={busy}>
               <Search /> Periksa
             </Button>
           </form>
           {result && result.length === 0 && (
             <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
               <CircleX className="mt-0.5 h-4 w-4 shrink-0" />
-              Nomor dokumen tidak ditemukan. Dokumen ini tidak tercatat di sistem kami.
+              Nomor dokumen dan kode verifikasi tidak cocok dengan catatan kami. Periksa kembali keduanya.
             </div>
           )}
           {result?.map((d) => (
