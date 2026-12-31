@@ -42,3 +42,17 @@ export const reservationLineSchema = z
   })
   .refine((x) => !!x.room_id !== !!x.facility_id, { message: "Baris harus menunjuk satu kamar atau satu fasilitas." })
   .refine((x) => x.end_date >= x.start_date, { message: "Rentang tanggal tidak valid." });
+
+/**
+ * Returns the refusal message when an edit lowers the bill (bigger discount, or fewer
+ * participants on a reservation with per-person manasik lines); such edits need checkout.override.
+ */
+export function billReductionError(
+  prev: { discount: number; pax_count: number },
+  next: { discount: number; pax_count: number },
+  hasManasik: boolean,
+): string | null {
+  if (next.discount > prev.discount) return "Potongan hanya dapat diberikan oleh petugas yang berwenang.";
+  if (hasManasik && next.pax_count < prev.pax_count) return "Jumlah peserta manasik hanya dapat dikurangi oleh petugas yang berwenang.";
+  return null;
+}

@@ -976,6 +976,19 @@ export type Database = {
         Returns: number
       }
       set_active_role: { Args: { _role: string }; Returns: boolean }
+      staff_directory: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active: boolean
+          building_code: string
+          created_at: string
+          full_name: string
+          id: string
+          nip: string
+          username: string
+          zone_code: string
+        }[]
+      }
       verify_document: {
         Args: { _code: string }
         Returns: {
