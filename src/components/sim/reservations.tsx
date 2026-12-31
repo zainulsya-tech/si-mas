@@ -711,7 +711,7 @@ function AllocDialog({ reservation, onClose, onSaved }: { reservation: Row | nul
   </div><DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button><Button onClick={() => void save()} disabled={busy || !chosen.length}>{busy ? "Menyimpan…" : `Alokasikan ${chosen.length || ""} kamar`}</Button></DialogFooter></DialogContent></Dialog>;
 }
 
-function PaymentDialog({ reservation, onClose, onSaved }: { reservation: Row | null; onClose: () => void; onSaved: () => void }) {
+export function PaymentDialog({ reservation, onClose, onSaved }: { reservation: Row | null; onClose: () => void; onSaved: () => void }) {
   const { data: me } = useMe(); const refs = useRefLists(); const [amount, setAmount] = useState(""); const [method, setMethod] = useState("TUNAI"); const [paidAt, setPaidAt] = useState(todayWIB()); const [note, setNote] = useState(""); const [busy, setBusy] = useState(false);
   const due = reservation ? Math.max(0, Number(reservation.total) - Number(reservation.paid)) : 0;
   const save = async () => {

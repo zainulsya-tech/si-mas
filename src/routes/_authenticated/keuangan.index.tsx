@@ -1,4 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ReportsPage } from "@/components/sim/reports";
+import { FinancePage } from "@/components/sim/finance";
 import { pageHead } from "@/lib/sim";
-export const Route = createFileRoute("/_authenticated/keuangan/")({ head: () => pageHead("Laporan Keuangan", "Penerimaan pembayaran Asrama Haji Jakarta."), component: () => <ReportsPage defaultReport="Laporan Keuangan" /> });
+export const Route = createFileRoute("/_authenticated/keuangan/")({ head: () => pageHead("Keuangan", "Tagihan belum lunas, pembayaran, dan daftar kwitansi."), component: FinancePage });

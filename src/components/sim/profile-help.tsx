@@ -21,7 +21,7 @@ export function ProfilePage() {
 
 const guides = [
   ["Membuat reservasi", "Buka Reservasi › Buat Reservasi. Isi data pelanggan, pilih tab fasilitas, klik Tambah, pilih unit dan tanggal, lalu Simpan. Sistem menghitung biaya dan memeriksa bentrok pemakaian."],
-  ["Pembayaran dan pelunasan", "Buka Daftar Reservasi lalu klik Bayar. Isi jumlah, metode, dan tanggal. Nomor kwitansi dibuat otomatis dan dapat dicek melalui halaman Verifikasi keaslian Invoice / Kwitansi."],
+  ["Pembayaran dan pelunasan", "Buka menu Keuangan, tab Tagihan. Klik Catat Bayar pada reservasi yang belum lunas. Isi jumlah, metode, dan tanggal. Nomor kwitansi dibuat otomatis dan dapat dicek melalui halaman Verifikasi keaslian Invoice / Kwitansi."],
   ["Check-in dan check-out", "Klik Check-in saat tamu tiba. Saat check-out, sistem membuat antrean Pemeriksaan Check-out dan mengubah kamar menjadi Menunggu Bersih. Tagihan harus lunas kecuali petugas berwenang melakukan override."],
   ["Kebersihan dan QC", "Petugas kebersihan mengisi seluruh daftar periksa dan mengunggah foto bukti. QC memeriksa hasil lalu memilih Lolos QC agar kamar Siap Huni atau Minta bersihkan ulang."],
   ["Pemeliharaan", "Buat laporan kerusakan beserta kategori dan tingkatnya. Teknisi mengerjakan laporan, lalu hasil perbaikan diperiksa QC sebelum dinyatakan selesai."],

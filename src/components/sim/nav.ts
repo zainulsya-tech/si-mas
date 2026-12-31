@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -39,6 +40,7 @@ export const NAV: NavItem[] = [
     ],
   },
   { label: "Master Data", icon: Database, to: "/master", perm: "master.view" },
+  { label: "Keuangan", icon: Wallet, to: "/keuangan", anyPerm: ["payment.create", "payment.export", "ledger.view"] },
   { label: "Laporan", icon: BarChart3, to: "/laporan", anyPerm: ["report.finance", "report.ops", "ledger.view", "report.export", "reservation.export"] },
   {
     label: "Pemeliharaan",
@@ -65,7 +67,7 @@ export const NAV: NavItem[] = [
   { label: "Bantuan", icon: LifeBuoy, to: "/bantuan" },
 ];
 
-export const NAV_MATCH: Record<string, string[]> = { "/laporan": ["/laporan", "/keuangan", "/zona"], "/operasional/pemeliharaan": ["/operasional"] };
+export const NAV_MATCH: Record<string, string[]> = { "/laporan": ["/laporan", "/zona"], "/operasional/pemeliharaan": ["/operasional"] };
 
 export const CRUMBS: [string, string][] = [
   ["/dasbor", "Dasbor"],
@@ -77,7 +79,7 @@ export const CRUMBS: [string, string][] = [
   ["/laporan/keuangan", "Laporan › Keuangan"],
   ["/laporan/operasional", "Laporan › Operasional"],
   ["/laporan/berita-acara", "Laporan › Berita Acara Harian"],
-  ["/keuangan", "Laporan › Keuangan"],
+  ["/keuangan", "Keuangan"],
   ["/keuangan/buku-besar", "Laporan › Buku Besar"],
   ["/zona", "Laporan › Ringkasan Zona"],
   ["/operasional/harian", "Pemeliharaan › Kebersihan"],
