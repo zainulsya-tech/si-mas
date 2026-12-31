@@ -542,7 +542,7 @@ export function ReservationList() {
         `Terbilang: ${terbilang(total)}`,
         "Pembayaran melalui rekening penampung resmi — Bank : Bank Syariah Indonesia (BSI); No. Rek. : Hubungi Bagian Keuangan; Atas nama : RPL BLU UPT Asrama Haji Jakarta.",
         `Cantumkan nomor ${inv} pada berita transfer. Pembayaran sah dibuktikan dengan kwitansi KWT bernomor.`,
-        `Verifikasi keaslian: ${origin}/verifikasi (masukkan nomor ${inv}).`,
+        `Verifikasi keaslian: ${origin}/verifikasi — nomor ${String(r.code ?? "-")}, kode verifikasi ${(String(r.verify_code ?? "").match(/.{1,4}/g) ?? ["-"]).join("-")}.`,
       ].join("\n"),
       signatures: {
         place: "Jakarta",
