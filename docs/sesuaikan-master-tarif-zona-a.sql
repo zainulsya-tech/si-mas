@@ -30,6 +30,14 @@ set name = excluded.name,
     zone_id = coalesce(public.buildings.zone_id, excluded.zone_id),
     floors = greatest(public.buildings.floors, excluded.floors);
 
+insert into public.buildings (code, name, zone_id, kind, floors)
+values ('UT', 'Gedung Utara', (select id from public.zones where code = 'Z4' limit 1), 'PERTEMUAN', 1)
+on conflict (code) do update
+set name = excluded.name,
+    kind = excluded.kind,
+    zone_id = coalesce(public.buildings.zone_id, excluded.zone_id),
+    floors = greatest(public.buildings.floors, excluded.floors);
+
 -- 2. Fasilitas resmi: Gedung Serbaguna, Ruang Pertemuan, dan Lapangan Manasik.
 insert into public.facilities (code, name, kind, building_id, capacity, rate, active)
 select v.code, v.name, v.kind, b.id, v.capacity, v.rate, true
@@ -49,7 +57,7 @@ from (values
   ('RR-C', 'Ruang Pertemuan Gd. C', 'RUANG_RAPAT', 'C', 50, 500000),
   ('RR-E-L3', 'Ruang Pertemuan Gd. E Lantai 3', 'RUANG_RAPAT', 'E', 50, 500000),
   ('RR-E-L2', 'Ruang Pertemuan Gd. E Lantai 2', 'RUANG_RAPAT', 'E', 50, 500000),
-  ('RR-GU-L1', 'Ruang Pertemuan Gd. Utama Lantai 1', 'RUANG_RAPAT', 'GU', 50, 500000),
+  ('RR-UT-L1', 'Ruang Pertemuan Gd. Utara Lantai 1', 'RUANG_RAPAT', 'UT', 50, 500000),
   ('MNS-1', 'Lapangan Manasik', 'MANASIK', 'MNS', 1000, 10000),
   ('MSJ-1', 'Masjid Asrama Haji', 'MASJID', 'MSJ', 800, 0)
 ) as v(code, name, kind, building_code, capacity, rate)
@@ -68,7 +76,7 @@ delete from public.facilities f
    and f.code not in (
      'SG-1', 'SG-2', 'SG-3',
      'RR-SEK-L3', 'RR-SEK-L4', 'RR-SEK-L5', 'RR-SG2-L1-101', 'RR-SG2-L1-102', 'RR-SG2-L2',
-     'RR-D3-L3', 'RR-D1-L1', 'RR-D4-L3', 'RR-C', 'RR-E-L3', 'RR-E-L2', 'RR-GU-L1'
+     'RR-D3-L3', 'RR-D1-L1', 'RR-D4-L3', 'RR-C', 'RR-E-L3', 'RR-E-L2', 'RR-UT-L1'
    )
    and not exists (select 1 from public.reservation_items i where i.facility_id = f.id);
 
@@ -79,7 +87,7 @@ update public.facilities
    and code not in (
      'SG-1', 'SG-2', 'SG-3',
      'RR-SEK-L3', 'RR-SEK-L4', 'RR-SEK-L5', 'RR-SG2-L1-101', 'RR-SG2-L1-102', 'RR-SG2-L2',
-     'RR-D3-L3', 'RR-D1-L1', 'RR-D4-L3', 'RR-C', 'RR-E-L3', 'RR-E-L2', 'RR-GU-L1'
+     'RR-D3-L3', 'RR-D1-L1', 'RR-D4-L3', 'RR-C', 'RR-E-L3', 'RR-E-L2', 'RR-UT-L1'
    );
 
 -- 3. Tarif resmi 8/12 jam ruang pertemuan dan dewasa/anak lapangan manasik.
@@ -100,7 +108,7 @@ values ('rates.facility', $json${
   "RR-C": {"rate_8": 500000, "rate_12": 650000, "rate_adult": null, "rate_child": null},
   "RR-E-L3": {"rate_8": 500000, "rate_12": 650000, "rate_adult": null, "rate_child": null},
   "RR-E-L2": {"rate_8": 500000, "rate_12": 650000, "rate_adult": null, "rate_child": null},
-  "RR-GU-L1": {"rate_8": 500000, "rate_12": 650000, "rate_adult": null, "rate_child": null},
+  "RR-UT-L1": {"rate_8": 500000, "rate_12": 650000, "rate_adult": null, "rate_child": null},
   "MNS-1": {"rate_8": null, "rate_12": null, "rate_adult": 10000, "rate_child": 5000}
 }$json$::jsonb::text)
 on conflict (key) do update set value = excluded.value;

@@ -31,7 +31,7 @@ export const DEFAULT_FACILITY_RATES: FacilityRates = {
   "RR-C": meeting(500_000, 650_000),
   "RR-E-L3": meeting(500_000, 650_000),
   "RR-E-L2": meeting(500_000, 650_000),
-  "RR-GU-L1": meeting(500_000, 650_000),
+  "RR-UT-L1": meeting(500_000, 650_000),
   "MNS-1": manasik(10_000, 5_000),
 };
 
