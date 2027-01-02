@@ -18,6 +18,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Wallet,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -28,8 +29,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useBoard } from "@/hooks/use-board";
 import { useMe } from "@/hooks/use-me";
-import { db, type Row } from "@/lib/db";
-import { FACILITY_STATUS, addDays, fmtDate, num, occupiesOn, pageHead, ROOM_STATUS, rupiah } from "@/lib/sim";
+import { db, fetchAll, type Row } from "@/lib/db";
+import { FACILITY_STATUS, addDays, diffDays, fmtDate, num, occupiesOn, pageHead, ROOM_STATUS, rupiah } from "@/lib/sim";
 import { cn } from "@/lib/utils";
 import { DataTable, Panel, StatusBadge } from "@/components/sim/kit";
 import type { To } from "@/components/sim/nav";
@@ -67,6 +68,25 @@ function Dashboard() {
       return data ?? [];
     },
   });
+  const countsQ = useTaskCounts();
+  const billsQ = useQuery({
+    queryKey: ["dashboard_bills", b.today],
+    queryFn: () => fetchAll(() => db("reservations").select("id,code,guest_name,phone,total,paid,status,reservation_items(start_date,end_date)").neq("status", "BATAL").order("reserved_at", { ascending: false })),
+  });
+  const unpaid = useMemo(
+    () => (billsQ.data ?? []).map((r) => {
+      const items = (r.reservation_items ?? []) as Row[];
+      const ends = items.map((x) => String(x.end_date ?? "")).filter(Boolean).sort();
+      return { ...r, due: Math.max(0, Number(r.total ?? 0) - Number(r.paid ?? 0)), end: ends.at(-1) ?? "" };
+    }).filter((r) => r.due > 0),
+    [billsQ.data],
+  );
+  const reminders = useMemo(() => {
+    const rank = (r: Row) => (r.end && r.end < b.today && r.status !== "CHECKOUT" ? 0 : r.end && r.end <= addDays(b.today, 3) && r.status !== "CHECKOUT" ? 1 : 2);
+    return [...unpaid].sort((a, c) => rank(a) - rank(c) || String(a.end || "9999").localeCompare(String(c.end || "9999")) || Number(c.due) - Number(a.due));
+  }, [unpaid, b.today]);
+  const unpaidTotal = unpaid.reduce((s, r) => s + Number(r.due ?? 0), 0);
+  const canFinance = !!me && (me.can("payment.create") || me.can("payment.export") || me.can("ledger.view"));
 
   const todayItems = useMemo(
     () => b.items.filter((i) => occupiesOn(i["tab"], b.today, i["start_date"], i["end_date"])),
@@ -193,6 +213,22 @@ function Dashboard() {
                   </div>
                 </div>
                 <QuickTasks />
+                <RingkasanHariIni
+                  roomUsed={cards.ROOM.used}
+                  roomTotal={cards.ROOM.total}
+                  counts={countsQ.data}
+                  unpaidCount={unpaid.length}
+                  unpaidTotal={unpaidTotal}
+                  loading={countsQ.isLoading || billsQ.isLoading}
+                />
+                <PengingatTagihan
+                  rows={reminders}
+                  today={b.today}
+                  loading={billsQ.isLoading}
+                  error={billsQ.isError}
+                  reload={() => void billsQ.refetch()}
+                  canFinance={canFinance}
+                />
                 <div className="grid gap-3 lg:grid-cols-2">
                   {CHARTS.map(([key, title, color]) => (
                     <div key={key} className="rounded-xl border bg-card p-3">
@@ -413,6 +449,91 @@ function QuickTasks() {
         ))}
       </div>
     </div>
+  );
+}
+
+/** Ringkasan cepat hari ini: kamar terisi, tamu masuk/keluar, dan tagihan belum lunas. */
+function RingkasanHariIni({
+  roomUsed, roomTotal, counts, unpaidCount, unpaidTotal, loading,
+}: {
+  roomUsed: number; roomTotal: number; counts: { arrivals?: number; departures?: number } | undefined; unpaidCount: number; unpaidTotal: number; loading: boolean;
+}) {
+  const pct = roomTotal ? Math.round((roomUsed / roomTotal) * 1000) / 10 : 0;
+  const cards = [
+    { key: "room", icon: BedDouble, label: "Kamar terisi", value: `${num(roomUsed)} / ${num(roomTotal)}`, hint: `${pct.toLocaleString("id-ID")}% hunian`, tone: "bg-info/15 text-info" },
+    { key: "in", icon: CalendarCheck, label: "Tamu masuk hari ini", value: num(counts?.arrivals ?? 0), hint: "Check-in dijadwalkan", tone: "bg-success/15 text-success" },
+    { key: "out", icon: LogOut, label: "Tamu keluar hari ini", value: num(counts?.departures ?? 0), hint: "Check-out dijadwalkan", tone: "bg-warning/20 text-accent-foreground" },
+    { key: "bill", icon: Wallet, label: "Tagihan belum lunas", value: num(unpaidCount), hint: rupiah(unpaidTotal), tone: "bg-destructive/10 text-destructive" },
+  ];
+  return (
+    <div>
+      <h3 className="mb-2 text-sm font-semibold">Ringkasan Hari Ini</h3>
+      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+        {cards.map((c) => (
+          <div key={c.key} className="flex items-center gap-3 rounded-xl border bg-card p-3">
+            <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", c.tone)}>
+              <c.icon className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="tabular block text-xl font-bold leading-tight">{loading ? "…" : c.value}</span>
+              <span className="block truncate text-xs font-medium">{c.label}</span>
+              <span className="block truncate text-[11px] text-muted-foreground">{c.hint}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Daftar tagihan belum lunas, diurutkan dari yang lewat atau dekat jatuh tempo check-out. */
+function PengingatTagihan({
+  rows, today, loading, error, reload, canFinance,
+}: { rows: Row[]; today: string; loading: boolean; error: boolean; reload: () => void; canFinance: boolean }) {
+  const shown = rows.slice(0, 5);
+  const dueLabel = (r: Row) => {
+    if (!r.end || r.status === "CHECKOUT") return "Belum lunas";
+    if (r.end < today) return `Lewat ${num(diffDays(r.end, today))} hari`;
+    if (r.end === today) return "Jatuh tempo hari ini";
+    const d = diffDays(today, r.end);
+    return d <= 3 ? `Jatuh tempo ${num(d)} hari lagi` : "Belum lunas";
+  };
+  const urgent = (r: Row) => !!r.end && r.end <= addDays(today, 3) && r.status !== "CHECKOUT";
+  return (
+    <Panel title="Pengingat Tagihan">
+      {error ? (
+        <p role="alert" className="py-3 text-sm text-destructive">Tagihan gagal dimuat. Coba Muat ulang.</p>
+      ) : loading ? (
+        <p className="py-4 text-center text-sm text-muted-foreground">Memuat tagihan…</p>
+      ) : rows.length === 0 ? (
+        <p className="py-4 text-center text-sm text-muted-foreground">Tidak ada tagihan tertunggak.</p>
+      ) : (
+        <ul className="divide-y">
+          {shown.map((r) => (
+            <li key={String(r.id)} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium">
+                  <span className="font-mono text-xs text-primary">{r.code}</span> · {r.guest_name}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {r.end ? `Check-out ${fmtDate(r.end)}` : "Belum ada jadwal"} · {dueLabel(r)}
+                </p>
+              </div>
+              <span className={cn("rounded-full border px-2 py-0.5 text-xs font-semibold", urgent(r) ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-warning/40 bg-warning/15 text-accent-foreground")}>
+                {rupiah(Number(r.due ?? 0))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span>{rows.length > shown.length ? `Menampilkan ${shown.length} dari ${num(rows.length)} reservasi belum lunas` : `${num(rows.length)} reservasi belum lunas`}</span>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={reload}><RefreshCw /> Muat ulang</Button>
+          {canFinance && <Link to="/keuangan"><Button variant="outline" size="sm">Buka Keuangan <ArrowRight /></Button></Link>}
+        </div>
+      </div>
+    </Panel>
   );
 }
 

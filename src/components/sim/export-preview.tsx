@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { downloadExcel } from "@/lib/export";
+import { downloadExcelSections } from "@/lib/export";
 import { fmtDateTimeWIB, num } from "@/lib/sim";
 
 export type ExportSummary = { label: string; value: string };
@@ -50,9 +50,8 @@ const Ctx = createContext<Api | null>(null);
 /** Dipakai bila komponen berada di luar ExportPreviewProvider (mis. saat pengujian). */
 const fallbackApi: Api = {
   openExcel: (s) => {
-    const first = s.sections[0];
-    if (!first) return;
-    void downloadExcel(s.filename, first.headers, first.rows).catch(() =>
+    if (!s.sections.length) return;
+    void downloadExcelSections(s.filename, s.sections).catch(() =>
       toast.error("Excel gagal disiapkan. Silakan coba kembali."),
     );
   },
@@ -232,57 +231,70 @@ function PdfSheet({ sheet, footerText }: { sheet: ExportSheet; footerText: strin
 }
 
 function ExcelSheet({ sheet }: { sheet: ExportSheet }) {
-  const sec = sheet.sections[0];
-  if (!sec) return null;
-  const letters = sec.headers.map((_, i) => colLetter(i));
+  if (!sheet.sections.length) return null;
   return (
     <div className="export-sheet overflow-x-auto rounded-md border bg-white text-black shadow-sm">
       <div className="flex items-center gap-2 border-b bg-[#217346] px-3 py-1.5 text-xs font-semibold text-white">
         <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{sheet.filename}</span>
       </div>
-      <table className="w-full border-collapse text-[11px] sm:text-xs">
-        <thead>
-          <tr className="export-col-letters">
-            <th className="w-9 border border-black/20 bg-neutral-100 px-1 py-1 text-center font-normal text-black/40" />
-            {letters.map((l, i) => (
-              <th key={i} className="border border-black/20 bg-neutral-100 px-2 py-1 text-center font-normal text-black/50">
-                {l}
-              </th>
-            ))}
-          </tr>
-          <tr>
-            <th className="border border-black/20 bg-neutral-100 px-1 py-1 text-center font-normal text-black/40">1</th>
-            {sec.headers.map((h, i) => (
-              <th key={i} className="whitespace-nowrap border border-black/20 bg-neutral-50 px-2 py-1.5 text-left font-bold">
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sec.rows.length === 0 ? (
-            <tr>
-              <td colSpan={sec.headers.length + 1} className="border border-black/20 px-2 py-6 text-center text-black/50">
-                Tidak ada data.
-              </td>
-            </tr>
-          ) : (
-            sec.rows.map((r, ri) => (
-              <tr key={ri}>
-                <td className="border border-black/20 bg-neutral-100 px-1 py-1 text-center text-[10px] text-black/40">
-                  {ri + 2}
-                </td>
-                {r.map((c, ci) => (
-                  <td key={ci} className="whitespace-nowrap border border-black/20 px-2 py-1.5">
-                    {cellText(c)}
-                  </td>
+      {sheet.sections.map((sec, si) => (
+        <div key={si} className={si > 0 ? "border-t-2 border-black/20" : undefined}>
+          {sec.title && <p className="border-b bg-neutral-50 px-3 py-1.5 text-xs font-bold">{sec.title}</p>}
+          <table className="w-full border-collapse text-[11px] sm:text-xs">
+            <thead>
+              <tr className="export-col-letters">
+                <th className="w-9 border border-black/20 bg-neutral-100 px-1 py-1 text-center font-normal text-black/40" />
+                {sec.headers.map((_, i) => (
+                  <th key={i} className="border border-black/20 bg-neutral-100 px-2 py-1 text-center font-normal text-black/50">
+                    {colLetter(i)}
+                  </th>
                 ))}
               </tr>
-            ))
-          )}
-        </tbody>
-      </table>
+              <tr>
+                <th className="border border-black/20 bg-neutral-100 px-1 py-1 text-center font-normal text-black/40">1</th>
+                {sec.headers.map((h, i) => (
+                  <th key={i} className="whitespace-nowrap border border-black/20 bg-neutral-50 px-2 py-1.5 text-left font-bold">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {sec.rows.length === 0 ? (
+                <tr>
+                  <td colSpan={sec.headers.length + 1} className="border border-black/20 px-2 py-6 text-center text-black/50">
+                    {sec.empty ?? "Tidak ada data."}
+                  </td>
+                </tr>
+              ) : (
+                sec.rows.map((r, ri) => (
+                  <tr key={ri}>
+                    <td className="border border-black/20 bg-neutral-100 px-1 py-1 text-center text-[10px] text-black/40">
+                      {ri + 2}
+                    </td>
+                    {r.map((c, ci) => (
+                      <td key={ci} className="whitespace-nowrap border border-black/20 px-2 py-1.5">
+                        {cellText(c)}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+              {sec.total && (
+                <tr className="bg-black/5 font-bold">
+                  <td className="border border-black/20 bg-neutral-100 px-1 py-1" />
+                  {sec.total.map((c, ci) => (
+                    <td key={ci} className="whitespace-nowrap border border-black/20 px-2 py-1.5">
+                      {cellText(c)}
+                    </td>
+                  ))}
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ))}
     </div>
   );
 }
@@ -316,11 +328,10 @@ export function ExportPreviewProvider({ children }: { children: ReactNode }) {
 
   const handleExcel = async () => {
     if (!sheet) return;
-    const first = sheet.sections[0];
-    if (!first) return;
+    if (!sheet.sections.length) return;
     setBusy(true);
     try {
-      await downloadExcel(sheet.filename, first.headers, first.rows);
+      await downloadExcelSections(sheet.filename, sheet.sections);
       toast.success("File Excel berhasil diunduh.");
       close();
     } catch {

@@ -17,6 +17,7 @@ import {
   ROOM_STATUS,
   SEVERITY,
   addDays,
+  diffDays,
   fmtDate,
   fmtDateLong,
   fmtDateTimeWIB,
@@ -34,6 +35,10 @@ import { cn } from "@/lib/utils";
 
 type ReportCfg = { name: string; building?: boolean; status?: boolean; perm?: string };
 const GROUPS: { title: string; items: ReportCfg[] }[] = [
+  {
+    title: "Ringkasan",
+    items: [{ name: "Laporan Ringkas Periode", building: true }],
+  },
   {
     title: "Reservasi",
     items: [
@@ -163,6 +168,71 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
   );
   const building = lockedBuilding || (buildings.some(([c]) => c === buildingPick) ? buildingPick : "ALL");
 
+  /** Ringkasan periode: hunian, pendapatan, dan jumlah jamaah. */
+  const ringkasan = useMemo(() => {
+    const empty = { days: 0, rooms: 0, roomNights: 0, occupancy: 0, reservations: 0, pax: 0, total: 0, paid: 0, due: 0, received: 0, byCategory: [] as Row[] };
+    const data = q.data;
+    if (!data || active !== "Laporan Ringkas Periode") return empty;
+    const zoneCodes = new Set(buildings.map(([c]) => c));
+    const inScope = (code: string) => lockedBuilding ? code === lockedBuilding : lockedZone ? (building === "ALL" ? zoneCodes.has(code) : code === building) : (building === "ALL" || code === building);
+    const days = Math.max(1, diffDays(applied.from, applied.to) + 1);
+    const from = applied.from;
+    const toEx = addDays(applied.to, 1);
+    const rooms = (data.rooms as Row[]).filter((rm) => inScope(String(rm.buildings?.code ?? rm.building_code ?? "")));
+    const items = (data.items as Row[]).filter((x) => String(x.reservations?.status ?? "") !== "BATAL" && inScope(String(x.building_code ?? "")));
+    const nightsOf = (x: Row) => {
+      if (x.tab !== "KAMAR") return 0;
+      const s = String(x.start_date ?? "");
+      if (!s) return 0;
+      const e0 = String(x.end_date ?? "");
+      const e = e0 > s ? e0 : addDays(s, 1);
+      const a = s > from ? s : from;
+      const b = e < toEx ? e : toEx;
+      return a < b ? diffDays(a, b) : 0;
+    };
+    const resMap = new Map<string, Row>();
+    const nightsByRes = new Map<string, number>();
+    for (const x of items) {
+      const id = String(x.reservation_id ?? "");
+      if (!id) continue;
+      if (!resMap.has(id)) resMap.set(id, x.reservations ?? {});
+      nightsByRes.set(id, (nightsByRes.get(id) ?? 0) + nightsOf(x));
+    }
+    const cats = new Map<string, Row>();
+    let pax = 0;
+    let total = 0;
+    let paid = 0;
+    let due = 0;
+    for (const [id, r] of resMap) {
+      const cat = String(r.category ?? "UMUM");
+      const row = cats.get(cat) ?? { id: cat, category: CATEGORY[cat] ?? cat, reservations: 0, pax_count: 0, nights: 0, total: 0, paid: 0, due: 0 };
+      const t = Number(r.total ?? 0);
+      const p = Number(r.paid ?? 0);
+      const d = Math.max(0, t - p);
+      row.reservations = Number(row.reservations) + 1;
+      row.pax_count = Number(row.pax_count) + Number(r.pax_count ?? 1);
+      row.nights = Number(row.nights) + (nightsByRes.get(id) ?? 0);
+      row.total = Number(row.total) + t;
+      row.paid = Number(row.paid) + p;
+      row.due = Number(row.due) + d;
+      cats.set(cat, row);
+      pax += Number(r.pax_count ?? 1);
+      total += t;
+      paid += p;
+      due += d;
+    }
+    const scoped = !!(lockedBuilding || lockedZone || building !== "ALL");
+    const scopeIds = new Set(resMap.keys());
+    const received = (data.payments as Row[]).filter((p) => {
+      const day = String(p.paid_at ?? "").slice(0, 10);
+      if (day < from || day > applied.to) return false;
+      return !scoped || scopeIds.has(String(p.reservation_id ?? ""));
+    }).reduce((s, p) => s + Number(p.amount ?? 0), 0);
+    const roomNights = [...nightsByRes.values()].reduce((s, n) => s + n, 0);
+    const capacity = rooms.length * days;
+    return { days, rooms: rooms.length, roomNights, occupancy: capacity > 0 ? (roomNights / capacity) * 100 : 0, reservations: resMap.size, pax, total, paid, due, received, byCategory: [...cats.values()].sort((a, b) => Number(b.reservations) - Number(a.reservations)) };
+  }, [q.data, active, applied.from, applied.to, building, buildings, lockedBuilding, lockedZone]);
+
   const result = useMemo(() => {
     const zoneCodes = new Set(buildings.map(([c]) => c));
     const byBuilding = (r: Row) => lockedBuilding
@@ -262,6 +332,20 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
       ];
       return { rows, cols, headers, values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, ...bCodes.map((b) => r[`b_${b}`]), r.aula, r.manasik, r.masjid, r.totalPenggunaan, r.dpDate || "-", r.dp, r.sisa, r.pelunasanDate || "-", r.pelunasan, r.keterangan] };
     }
+    if (active === "Laporan Ringkas Periode") {
+      const rows = ringkasan.byCategory;
+      const headers = ["Kategori", "Jumlah Reservasi", "Jumlah Jamaah / Peserta", "Kamar Terisi (malam)", "Total Tagihan", "Dibayar", "Piutang"];
+      const cols: Col[] = [
+        { key: "category", header: "Kategori" },
+        { key: "reservations", header: "Jumlah Reservasi", render: (r: Row) => num(Number(r.reservations ?? 0)) },
+        { key: "pax_count", header: "Jumlah Jamaah / Peserta", render: (r: Row) => `${num(Number(r.pax_count ?? 0))} org` },
+        { key: "nights", header: "Kamar Terisi (malam)", render: (r: Row) => num(Number(r.nights ?? 0)) },
+        { key: "total", header: "Total Tagihan", render: (r: Row) => rupiah(Number(r.total ?? 0)) },
+        { key: "paid", header: "Dibayar", render: (r: Row) => rupiah(Number(r.paid ?? 0)) },
+        { key: "due", header: "Piutang", render: (r: Row) => rupiah(Number(r.due ?? 0)) },
+      ];
+      return { rows, cols, headers, values: (r: Row) => [r.category, r.reservations, r.pax_count, r.nights, r.total, r.paid, r.due] };
+    }
     if (active === "Berita Acara Harian") {
       const rows = items.filter((x) => occupiesOn(x.tab, applied.to, x.start_date, x.end_date));
       return { rows, cols: detailCols, headers: detailHeaders, values: (r: Row) => [r.code, r.guest_name, r.pax_count ?? 1, r.building_code, r.unit_code, r.service_name, r.start_date, r.end_date, r.nights, r.total] };
@@ -311,7 +395,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
         ? [r.code, r.reserved_at, r.guest_name, CATEGORY[r.category] ?? r.category, r.pax_count ?? 1, r.total, r.paid, r.discount, r.due, RES_STATUS[r.status] ?? r.status]
         : [r.code, r.reserved_at, r.guest_name, CATEGORY[r.category] ?? r.category, r.pax_count ?? 1, r.total, r.paid, RES_STATUS[r.status] ?? r.status],
     };
-  }, [active, q.data, applied.to, building, status, buildings, lockedBuilding, lockedZone]);
+  }, [active, q.data, applied.to, building, status, buildings, lockedBuilding, lockedZone, ringkasan]);
 
   const totalValue = ["Laporan Keuangan", "Buku Besar"].includes(active)
     ? result.rows.reduce((s: number, r: Row) => s + Number(r.amount), 0)
@@ -517,8 +601,52 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
     };
   };
 
+  /** Laporan ringkas periode: hunian, pendapatan, dan jumlah jamaah. */
+  const ringkasanSheet = (filename: string): Omit<ExportSheet, "kind"> => {
+    const occupancyText = `${ringkasan.occupancy.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
+    const info: (string | number)[][] = [
+      ["Jumlah hari", ringkasan.days],
+      ["Jumlah kamar", ringkasan.rooms],
+      ["Kamar terisi (kamar-malam)", ringkasan.roomNights],
+      ["Rata-rata hunian", occupancyText],
+      ["Jumlah reservasi", ringkasan.reservations],
+      ["Jumlah jamaah / peserta", ringkasan.pax],
+      ["Total tagihan", ringkasan.total],
+      ["Pendapatan diterima pada periode", ringkasan.received],
+      ["Sudah dibayar (akumulatif)", ringkasan.paid],
+      ["Piutang", ringkasan.due],
+    ];
+    const catRows = ringkasan.byCategory.map((x: Row) => [x.category, x.reservations, x.pax_count, x.nights, x.total, x.paid, x.due]);
+    return {
+      title: "Laporan Ringkas Periode",
+      filename,
+      doc: officialDocNo("LAP"),
+      subtitle: periodLabel,
+      lines: filterLabel ? [filterLabel] : [],
+      summary: [
+        { label: "Jumlah reservasi", value: num(ringkasan.reservations) },
+        { label: "Jumlah jamaah / peserta", value: `${num(ringkasan.pax)} orang` },
+        { label: "Kamar terisi", value: `${num(ringkasan.roomNights)} malam` },
+        { label: "Rata-rata hunian", value: occupancyText },
+        { label: "Pendapatan diterima", value: rupiah(ringkasan.received) },
+        { label: "Piutang", value: rupiah(ringkasan.due) },
+      ],
+      sections: [
+        { title: "Ringkasan Periode", headers: ["Uraian", "Nilai"], rows: info },
+        {
+          title: "Rincian per Kategori",
+          headers: ["Kategori", "Jumlah Reservasi", "Jumlah Jamaah / Peserta", "Kamar Terisi (malam)", "Total Tagihan", "Dibayar", "Piutang"],
+          rows: catRows,
+          total: ["TOTAL", ringkasan.reservations, ringkasan.pax, ringkasan.roomNights, ringkasan.total, ringkasan.paid, ringkasan.due],
+        },
+      ],
+      signatures: sign2(),
+    };
+  };
+
   const exportSheet = (): Omit<ExportSheet, "kind"> => {
     const filename = `${active.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${applied.from}-${applied.to}.xlsx`;
+    if (active === "Laporan Ringkas Periode") return ringkasanSheet(filename);
     if (active === "Laporan Reservasi") return reservasiSheet(filename);
     if (active === "Berita Acara Harian") return beritaAcaraSheet(filename);
     if (active === "Kendali Akomodasi") {
@@ -605,10 +733,28 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
             ]}
           />
         </Panel>
-        <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
-          <div className="rounded-xl border bg-card p-2.5 sm:p-3"><p className="text-xs text-muted-foreground">Jumlah Data</p><p className="text-lg font-bold sm:text-xl">{result.rows.length.toLocaleString("id-ID")}</p></div>
-          <div className="rounded-xl border bg-card p-2.5 sm:p-3"><p className="text-xs text-muted-foreground">Total Nilai</p><p className="break-words text-lg font-bold sm:text-xl">{rupiah(totalValue)}</p></div>
-        </div>
+        {active === "Laporan Ringkas Periode" ? (
+          <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-6">
+            {[
+              { label: "Jumlah Reservasi", value: num(ringkasan.reservations) },
+              { label: "Jumlah Jamaah / Peserta", value: `${num(ringkasan.pax)} orang` },
+              { label: "Kamar Terisi", value: `${num(ringkasan.roomNights)} malam` },
+              { label: "Rata-rata Hunian", value: `${ringkasan.occupancy.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%` },
+              { label: "Pendapatan Diterima", value: rupiah(ringkasan.received) },
+              { label: "Piutang", value: rupiah(ringkasan.due) },
+            ].map((c) => (
+              <div key={c.label} className="rounded-xl border bg-card p-2.5 sm:p-3">
+                <p className="text-xs text-muted-foreground">{c.label}</p>
+                <p className="break-words text-lg font-bold sm:text-xl">{c.value}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="mb-2 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
+            <div className="rounded-xl border bg-card p-2.5 sm:p-3"><p className="text-xs text-muted-foreground">Jumlah Data</p><p className="text-lg font-bold sm:text-xl">{result.rows.length.toLocaleString("id-ID")}</p></div>
+            <div className="rounded-xl border bg-card p-2.5 sm:p-3"><p className="text-xs text-muted-foreground">Total Nilai</p><p className="break-words text-lg font-bold sm:text-xl">{rupiah(totalValue)}</p></div>
+          </div>
+        )}
         {q.isError && <p role="alert" className="text-sm text-destructive">Laporan gagal dimuat. Coba Muat ulang.</p>}
         <DataTable cols={result.cols} rows={result.rows} loading={q.isLoading} error={q.isError} onReload={() => void q.refetch()} empty="Tidak ada data pada periode dan filter ini." />
       </main>
