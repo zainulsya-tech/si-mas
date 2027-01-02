@@ -401,11 +401,17 @@ export function ReservationList() {
     if (action === "CHECKIN") {
       for (const x of r.reservation_items ?? []) if (x.room_id) await db("rooms").update({ status: "READY" }).eq("id", x.room_id);
     } else if (action === "CHECKOUT") {
+      // Hindari baris pemeriksaan ganda bila unit sudah diminta cek sebelum check-out.
+      const ex = await db("clearances").select("unit_code").eq("reservation_id", r.id);
+      const have = new Set(((ex.data ?? []) as Row[]).map((x) => String(x.unit_code ?? "-")));
       for (const x of r.reservation_items ?? []) {
         if (x.room_id) await db("rooms").update({ status: "DIRTY" }).eq("id", x.room_id);
         // Fasilitas yang selesai dipakai perlu dibersihkan. Jangan ubah status perbaikan atau ditutup.
         if (x.facility_id) await db("facilities").update({ status: "DIRTY" }).eq("id", x.facility_id).in("status", ["READY", "DIRTY", "CLEANING"]);
-        await db("clearances").insert({ reservation_id: r.id, unit_code: x.unit_code ?? "-" });
+        const unit = String(x.unit_code ?? "-");
+        if (have.has(unit)) continue;
+        const ins = await db("clearances").insert({ reservation_id: r.id, unit_code: unit });
+        if (!ins.error) have.add(unit);
       }
     } else {
       setCancel(null);

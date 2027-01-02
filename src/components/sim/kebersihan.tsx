@@ -618,6 +618,16 @@ export function KebersihanPage() {
                 <Button onClick={() => setMode("work")}>Kerjakan</Button>
               </>
             )}
+            {mode === "work" && pick?.kind === "routine" && canWork && (
+              <Button variant="outline" onClick={() => openRoutine(pick.task!, "skip")}>
+                Lewati
+              </Button>
+            )}
+            {mode === "skip" && pick?.kind === "routine" && canWork && (
+              <Button variant="outline" onClick={() => openRoutine(pick.task!, "work")}>
+                Kembali
+              </Button>
+            )}
             {mode !== "detail" && (
               <Button disabled={save.isPending || (mode === "work" && (!allChecked || !photo))} onClick={() => save.mutate(mode === "skip" ? "DILEWATI" : "SELESAI")}>
                 <Camera /> {save.isPending ? "Menyimpan…" : mode === "skip" ? "Simpan" : "Simpan — Selesai"}
