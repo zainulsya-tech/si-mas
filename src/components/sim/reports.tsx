@@ -137,7 +137,7 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
     queryKey: ["reports", active, applied.from, applied.to],
     queryFn: async () => {
       if (active === "Pembersihan Harian") return { reservations: [], items: [], payments: [], rooms: [], facilities: [] as Row[], cleaning: await fetchAll(() => db("daily_cleaning_tasks").select("*").gte("task_date", applied.from).lte("task_date", applied.to).order("task_date").order("id")), maintenance: [] as Row[], clearances: [] as Row[], history: [] as Row[], audit: [] as Row[] };
-      if (active === "Riwayat Status Unit") return { reservations: [], items: [], payments: [], rooms: [] as Row[], facilities: [] as Row[], cleaning: [] as Row[], maintenance: [] as Row[], clearances: [] as Row[], audit: [] as Row[], history: await fetchAll(() => db("audit_logs").select("*").in("entity", ["Kamar", "Aula & Fasilitas", "PEMBERSIHAN HARIAN", "Pemeliharaan"]).gte("created_at", applied.from).lte("created_at", `${applied.to}T23:59:59`).order("created_at", { ascending: false })) };
+      if (active === "Riwayat Status Unit") return { reservations: [], items: [], payments: [], rooms: [] as Row[], facilities: [] as Row[], cleaning: [] as Row[], maintenance: [] as Row[], clearances: [] as Row[], audit: [] as Row[], history: await fetchAll(() => db("audit_logs").select("*").in("entity", ["Kamar", "Aula & Fasilitas", "PEMBERSIHAN HARIAN", "Pemeliharaan"]).gte("created_at", `${addDays(applied.from, -1)}T17:00:00Z`).lt("created_at", `${addDays(applied.to, 1)}T17:00:00Z`).order("created_at", { ascending: false })) };
       const allPays = ["Laporan Detail Reservasi", "Kendali Akomodasi"].includes(active);
       const [reservations, items, payments, rooms, facilities] = await Promise.all([
         fetchAll(() => db("reservations").select("*, reservation_items(*)").gte("reserved_at", applied.from).lte("reserved_at", applied.to).order("reserved_at")),
@@ -235,11 +235,13 @@ export function ReportsPage({ defaultReport }: { defaultReport?: string } = {}) 
 
   const result = useMemo(() => {
     const zoneCodes = new Set(buildings.map(([c]) => c));
+    // Baris kamar tidak punya building_code; ambil dari relasi buildings(code).
+    const rowBuilding = (r: Row) => String(r.building_code ?? r.buildings?.code ?? "");
     const byBuilding = (r: Row) => lockedBuilding
-      ? r.building_code === lockedBuilding
+      ? rowBuilding(r) === lockedBuilding
       : lockedZone
-        ? (building === "ALL" ? zoneCodes.has(String(r.building_code ?? "")) : r.building_code === building)
-        : (building === "ALL" || r.building_code === building);
+        ? (building === "ALL" ? zoneCodes.has(rowBuilding(r)) : rowBuilding(r) === building)
+        : (building === "ALL" || rowBuilding(r) === building);
     if (active === "Riwayat Status Unit") {
       const rows = q.data?.history ?? [];
       return { rows, cols: [{ key: "created_at", header: "Waktu", render: (r: Row) => fmtDateTimeWIB(r.created_at) }, { key: "actor_name", header: "Petugas" }, { key: "entity", header: "Modul" }, { key: "action", header: "Tindakan" }, { key: "detail", header: "Rincian" }] as Col[], headers: ["Waktu", "Petugas", "Modul", "Tindakan", "Rincian"], values: (r: Row) => [r.created_at, r.actor_name ?? "", r.entity ?? "", r.action ?? "", r.detail ?? ""] };

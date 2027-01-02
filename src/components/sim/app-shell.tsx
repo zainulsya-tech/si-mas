@@ -352,17 +352,18 @@ function HeaderBtn(p: { label: string; onClick?: () => void; children: ReactNode
 }
 
 function Notifications() {
+  const { data: me } = useMe();
   const q = useTaskCounts();
   const c = q.data;
   const list: { text: string; to: To }[] = [];
-  if (c) {
+  if (c && me) {
     const maint = c.maint + c.maintQc;
-    if (c.arrivals) list.push({ text: `${c.arrivals} reservasi dijadwalkan tiba hari ini`, to: "/reservasi" });
-    if (c.dirty) list.push({ text: `${c.dirty} kamar menunggu dibersihkan`, to: "/operasional/kebersihan" });
-    if (c.waitQc) list.push({ text: `${c.waitQc} kamar menunggu pemeriksaan QC`, to: "/operasional/qc" });
-    if (maint) list.push({ text: `${maint} laporan pemeliharaan belum selesai`, to: "/operasional/pemeliharaan" });
-    if (c.clr) list.push({ text: `${c.clr} unit menunggu pemeriksaan check-out`, to: "/operasional/clearance" });
-    if (c.req) list.push({ text: `${c.req} permohonan akun menunggu verifikasi`, to: "/admin/pengguna" });
+    if (c.arrivals && me.can("reservation.view")) list.push({ text: `${c.arrivals} reservasi dijadwalkan tiba hari ini`, to: "/reservasi" });
+    if (c.dirty && me.can("hk.view")) list.push({ text: `${c.dirty} kamar menunggu dibersihkan`, to: "/operasional/kebersihan" });
+    if (c.waitQc && me.can("qc.inspect")) list.push({ text: `${c.waitQc} kamar menunggu pemeriksaan QC`, to: "/operasional/qc" });
+    if (maint && me.can("maint.view")) list.push({ text: `${maint} laporan pemeliharaan belum selesai`, to: "/operasional/pemeliharaan" });
+    if (c.clr && (me.can("clearance.inspect") || me.can("clearance.fine"))) list.push({ text: `${c.clr} unit menunggu pemeriksaan check-out`, to: "/operasional/clearance" });
+    if (c.req && me.can("users.view")) list.push({ text: `${c.req} permohonan akun menunggu verifikasi`, to: "/admin/pengguna" });
   }
   return (
     <Popover>
